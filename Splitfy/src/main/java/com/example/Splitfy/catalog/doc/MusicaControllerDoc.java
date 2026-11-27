@@ -69,7 +69,7 @@ public interface MusicaControllerDoc {
     })
     ResponseEntity<Void> excluir(@Parameter(description = "Identificador do registro", example = "1", required = true) Long id);
 
-    @Operation(summary = "Registrar reprodução", description = "USER pode registrar para seu próprio usuarioId; ADMIN pode registrar para outro usuário. Incrementa o contador e integra com o histórico de reprodução.")
+    @Operation(summary = "Registrar reprodução", description = "USER pode registrar para seu próprio usuarioId; ADMIN pode registrar para outro usuário. Em menos de 10 segundos, a mesma música para o mesmo usuário retorna registrado=false sem incrementar o contador.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Reprodução registrada", content = @Content(mediaType = "application/json", schema = @Schema(implementation = MusicaResponse.class))),
             @ApiResponse(responseCode = "400", description = "Corpo ou identificador inválido", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErroResponse.class))),

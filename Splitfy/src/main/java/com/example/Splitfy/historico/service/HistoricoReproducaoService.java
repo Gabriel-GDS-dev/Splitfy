@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
 public class HistoricoReproducaoService {
@@ -22,9 +23,15 @@ public class HistoricoReproducaoService {
     }
 
     @Transactional
-    public void registrar(Long usuarioId, Musica musica) {
+    public boolean registrar(Long usuarioId, Musica musica) {
         validarUsuario(usuarioId);
+        LocalDateTime limite = LocalDateTime.now().minusSeconds(10);
+        if (historicoRepository.ultimaReproducao(usuarioId, musica.getId())
+                .filter(ultima -> ultima.isAfter(limite)).isPresent()) {
+            return false;
+        }
         historicoRepository.save(new HistoricoReproducao(usuarioId, musica));
+        return true;
     }
 
     @Transactional(readOnly = true)

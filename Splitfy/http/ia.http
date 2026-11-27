@@ -1,0 +1,7 @@
+### Faça login e substitua o token antes de consultar o status.
+@base = http://localhost:8080
+@token = COLE_TOKEN_AQUI
+
+### Status da base de IA (USER ou ADMIN)
+GET {{base}}/api/ia/status
+Authorization: Bearer {{token}}

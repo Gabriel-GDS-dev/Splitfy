@@ -101,11 +101,14 @@ public class MusicaService {
 
     @Transactional
     public MusicaResponse registrarPlay(Long id, Long usuarioId) {
-        Musica musica = buscarEntidade(id);
-        historicoService.registrar(usuarioId, musica);
+        Musica musica = musicaRepository.buscarParaRegistrarPlay(id)
+                .orElseThrow(() -> new CatalogNotFoundException("Musica nao encontrada."));
+        if (!historicoService.registrar(usuarioId, musica)) {
+            return toResponse(musica).comRegistro(false);
+        }
         long atual = musica.getReproducoes() == null ? 0L : musica.getReproducoes();
         musica.setReproducoes(atual + 1);
-        return toResponse(musicaRepository.save(musica));
+        return toResponse(musicaRepository.save(musica)).comRegistro(true);
     }
 
     @Transactional

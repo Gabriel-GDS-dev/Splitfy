@@ -50,4 +50,12 @@ public class DocumentacaoOpenApi {
                 .pathsToMatch("/api/auth/login", "/api/auth/me", "/api/usuarios/*/historico", "/api/musicas/*/play")
                 .build();
     }
+
+    @Bean
+    GroupedOpenApi documentacaoIaPersonalizacao() {
+        return GroupedOpenApi.builder()
+                .group("ia-personalizacao")
+                .pathsToMatch("/api/ia/status", "/api/admin/ia/uso", "/api/usuarios/*/recomendacoes")
+                .build();
+    }
 }

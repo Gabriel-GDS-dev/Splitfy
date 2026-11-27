@@ -1,0 +1,6 @@
+### Apenas ADMIN. Faça login antes e substitua o token.
+@base = http://localhost:8080
+@token = COLE_TOKEN_ADMIN_AQUI
+
+GET {{base}}/api/admin/ia/uso?de=2026-11-01&ate=2026-11-30
+Authorization: Bearer {{token}}

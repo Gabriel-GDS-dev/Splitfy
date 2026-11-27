@@ -73,7 +73,7 @@ public class MusicaController implements MusicaControllerDoc {
     @PreAuthorize("#p1 != null and #p1.usuarioId() != null and (hasRole('ADMIN') or #p1.usuarioId().toString() == authentication.name)")
     @Tag(name = "Histórico de reprodução")
     @Operation(summary = "Registrar play simulado",
-            description = "Registra uma reprodução para o usuário do token (ou para outro usuário se ADMIN) e incrementa o contador da música.")
+            description = "Registra uma reprodução e incrementa o contador. Repetições da mesma música pelo mesmo usuário em menos de 10 segundos retornam registrado=false sem alterar os dados.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Reprodução registrada"),

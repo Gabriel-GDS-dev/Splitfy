@@ -1,0 +1,12 @@
+### O próprio usuário ou ADMIN pode consultar. Substitua o token e o ID.
+@base = http://localhost:8080
+@token = COLE_TOKEN_AQUI
+@usuarioId = 1
+
+### Sem personalização: popularidade global
+GET {{base}}/api/usuarios/{{usuarioId}}/recomendacoes?limite=20
+Authorization: Bearer {{token}}
+
+### Personalização solicitada para esta chamada
+GET {{base}}/api/usuarios/{{usuarioId}}/recomendacoes?limite=20&personalizar=true
+Authorization: Bearer {{token}}
