@@ -55,7 +55,8 @@ public class DocumentacaoOpenApi {
     GroupedOpenApi documentacaoIaPersonalizacao() {
         return GroupedOpenApi.builder()
                 .group("ia-personalizacao")
-                .pathsToMatch("/api/ia/status", "/api/admin/ia/uso", "/api/usuarios/*/recomendacoes")
+                .pathsToMatch("/api/ia/status", "/api/admin/ia/uso", "/api/usuarios/*/recomendacoes",
+                        "/api/playlists/gerar")
                 .build();
     }
 }

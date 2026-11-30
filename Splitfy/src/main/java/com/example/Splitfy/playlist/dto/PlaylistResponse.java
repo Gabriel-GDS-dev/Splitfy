@@ -8,6 +8,8 @@ public record PlaylistResponse(
         String descricao,
         boolean publica,
         Long usuarioId,
-        LocalDateTime criadoEm
+        LocalDateTime criadoEm,
+        boolean geradaPorIa,
+        String moderacaoStatus
 ) {
 }

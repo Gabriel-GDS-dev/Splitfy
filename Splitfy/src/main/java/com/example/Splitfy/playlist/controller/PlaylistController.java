@@ -6,6 +6,7 @@ import com.example.Splitfy.playlist.dto.PlaylistRequest;
 import com.example.Splitfy.playlist.dto.PlaylistResponse;
 import com.example.Splitfy.playlist.service.PlaylistService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,17 +40,20 @@ public class PlaylistController {
         return playlistService.buscar(id);
     }
 
+    @PreAuthorize("hasRole('ADMIN') or #p0?.usuarioId()?.toString() == authentication.name")
     @PostMapping
     public ResponseEntity<PlaylistResponse> criar(@RequestBody PlaylistRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(playlistService.criar(request));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or #p1?.usuarioId()?.toString() == authentication.name")
     public PlaylistResponse atualizar(@PathVariable Long id, @RequestBody PlaylistRequest request) {
         return playlistService.atualizar(id, request);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or #p1?.toString() == authentication.name")
     public ResponseEntity<Void> excluir(@PathVariable Long id, @RequestParam Long usuarioId) {
         playlistService.excluir(id, usuarioId);
         return ResponseEntity.noContent().build();
@@ -61,6 +65,7 @@ public class PlaylistController {
     }
 
     @PostMapping("/{id}/musicas")
+    @PreAuthorize("hasRole('ADMIN') or #p1?.usuarioId()?.toString() == authentication.name")
     public ResponseEntity<PlaylistMusicaResponse> adicionarMusica(
             @PathVariable Long id,
             @RequestBody AdicionarMusicaRequest request) {
@@ -68,6 +73,7 @@ public class PlaylistController {
     }
 
     @DeleteMapping("/{id}/musicas/{musicaId}")
+    @PreAuthorize("hasRole('ADMIN') or #p2?.toString() == authentication.name")
     public ResponseEntity<Void> removerMusica(
             @PathVariable Long id,
             @PathVariable Long musicaId,

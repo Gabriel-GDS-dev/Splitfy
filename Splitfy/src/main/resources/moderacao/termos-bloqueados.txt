@@ -1,0 +1,16 @@
+# Termos que reprovam o texto direto (HTTP 422 CONTEUDO_REJEITADO).
+# Um termo ou expressão por linha, sem acento e em minúsculas. Linhas com # são ignoradas.
+# Coloque aqui só casos claros: a moderação automática erra, e o resto vai para revisão.
+filho da puta
+filha da puta
+arrombado
+arrombada
+viado
+retardado
+retardada
+vadia
+vagabunda
+desgracado
+desgracada
+nigger
+faggot

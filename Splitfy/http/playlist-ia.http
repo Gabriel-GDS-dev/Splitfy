@@ -1,0 +1,27 @@
+### Playlist por pedido (Victor). Faça login, cole o token e o seu usuarioId.
+@base = http://localhost:8080
+@token = COLE_TOKEN_AQUI
+@usuarioId = 1
+
+### 1. Gerar o rascunho (não grava nada). quantidade de 5 a 30, padrão 15.
+POST {{base}}/api/playlists/gerar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"prompt": "treino pesado de 45 min", "quantidade": 15}
+
+### 2. Salvar o rascunho com o CRUD existente, marcando o selo de IA.
+### Nome/descrição passam pela moderação: ofensivo devolve 422 CONTEUDO_REJEITADO;
+### suspeito é salvo com moderacaoStatus EM_REVISAO e fica privado.
+POST {{base}}/api/playlists
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Treino pesado", "descricao": "Gerada com IA", "publica": true, "usuarioId": {{usuarioId}}, "geradaPorIa": true}
+
+### 3. Adicionar cada música do rascunho (troque o id da playlist e da música).
+POST {{base}}/api/playlists/1/musicas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"musicaId": 31, "usuarioId": {{usuarioId}}}

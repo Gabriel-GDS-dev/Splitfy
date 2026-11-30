@@ -4,6 +4,7 @@ public record PlaylistRequest(
         String nome,
         String descricao,
         Boolean publica,
-        Long usuarioId
+        Long usuarioId,
+        Boolean geradaPorIa
 ) {
 }

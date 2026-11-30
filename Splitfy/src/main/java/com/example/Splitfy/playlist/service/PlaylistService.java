@@ -2,6 +2,7 @@ package com.example.Splitfy.playlist.service;
 
 import com.example.Splitfy.catalog.entity.Musica;
 import com.example.Splitfy.catalog.repository.MusicaRepository;
+import com.example.Splitfy.moderacao.ModeracaoService;
 import com.example.Splitfy.playlist.dto.AdicionarMusicaRequest;
 import com.example.Splitfy.playlist.dto.PlaylistMusicaResponse;
 import com.example.Splitfy.playlist.dto.PlaylistRequest;
@@ -25,13 +26,16 @@ public class PlaylistService {
     private final PlaylistRepository playlistRepository;
     private final PlaylistMusicaRepository playlistMusicaRepository;
     private final MusicaRepository musicaRepository;
+    private final ModeracaoService moderacaoService;
 
     public PlaylistService(PlaylistRepository playlistRepository,
                            PlaylistMusicaRepository playlistMusicaRepository,
-                           MusicaRepository musicaRepository) {
+                           MusicaRepository musicaRepository,
+                           ModeracaoService moderacaoService) {
         this.playlistRepository = playlistRepository;
         this.playlistMusicaRepository = playlistMusicaRepository;
         this.musicaRepository = musicaRepository;
+        this.moderacaoService = moderacaoService;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +60,8 @@ public class PlaylistService {
                 .toList();
     }
 
-    @Transactional
+    // Sem @Transactional: a moderação pode chamar a IA e não deve segurar uma conexão do banco.
+    // Cada chamada ao repositório já roda na própria transação.
     public PlaylistResponse criar(PlaylistRequest request) {
         Map<String, String> campos = new LinkedHashMap<>();
         String nome = limparTexto(request.nome());
@@ -71,12 +76,16 @@ public class PlaylistService {
         if (!campos.isEmpty()) {
             throw new PlaylistValidationException("Dados de playlist invalidos.", campos);
         }
-        boolean publica = request.publica() != null && request.publica();
-        Playlist playlist = new Playlist(nome, limparTexto(request.descricao()), publica, request.usuarioId());
+        String descricao = limparTexto(request.descricao());
+        boolean emRevisao = moderar(nome, descricao, request.usuarioId());
+        boolean publica = !emRevisao && request.publica() != null && request.publica();
+        Playlist playlist = new Playlist(nome, descricao, publica, request.usuarioId());
+        playlist.setGeradaPorIa(Boolean.TRUE.equals(request.geradaPorIa()));
+        playlist.setModeracaoStatus(emRevisao ? "EM_REVISAO" : "APROVADA");
         return toResponse(playlistRepository.save(playlist));
     }
 
-    @Transactional
+    // Sem @Transactional pelo mesmo motivo de criar().
     public PlaylistResponse atualizar(Long id, PlaylistRequest request) {
         Playlist playlist = buscarEntidade(id);
         Map<String, String> campos = new LinkedHashMap<>();
@@ -90,9 +99,15 @@ public class PlaylistService {
         if (!campos.isEmpty()) {
             throw new PlaylistValidationException("Dados de playlist invalidos.", campos);
         }
+        String descricao = limparTexto(request.descricao());
+        boolean emRevisao = moderar(nome, descricao, request.usuarioId());
         playlist.setNome(nome);
-        playlist.setDescricao(limparTexto(request.descricao()));
-        playlist.setPublica(request.publica() != null && request.publica());
+        playlist.setDescricao(descricao);
+        playlist.setPublica(!emRevisao && request.publica() != null && request.publica());
+        playlist.setModeracaoStatus(emRevisao ? "EM_REVISAO" : "APROVADA");
+        if (request.geradaPorIa() != null) {
+            playlist.setGeradaPorIa(request.geradaPorIa());
+        }
         return toResponse(playlistRepository.save(playlist));
     }
 
@@ -155,6 +170,16 @@ public class PlaylistService {
         playlistMusicaRepository.delete(pm);
     }
 
+    /**
+     * Modera nome e descrição. Reprovado: 422 CONTEUDO_REJEITADO.
+     * Em revisão: a playlist é salva, mas fica privada até o texto ser corrigido.
+     */
+    private boolean moderar(String nome, String descricao, Long usuarioId) {
+        String texto = descricao == null ? nome : nome + "\n" + descricao;
+        ModeracaoService.Resultado resultado = moderacaoService.exigirPublicavel(texto, usuarioId, false);
+        return resultado.decisao() == ModeracaoService.Decisao.EM_REVISAO;
+    }
+
     private Playlist buscarEntidade(Long id) {
         return playlistRepository.findById(id)
                 .orElseThrow(() -> new PlaylistNotFoundException("Playlist nao encontrada."));
@@ -174,7 +199,9 @@ public class PlaylistService {
                 playlist.getDescricao(),
                 playlist.isPublica(),
                 playlist.getUsuarioId(),
-                playlist.getCriadoEm()
+                playlist.getCriadoEm(),
+                playlist.isGeradaPorIa(),
+                playlist.getModeracaoStatus()
         );
     }
 
