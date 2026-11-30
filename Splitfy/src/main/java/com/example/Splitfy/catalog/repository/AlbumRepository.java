@@ -35,4 +35,19 @@ public interface AlbumRepository extends JpaRepository<Album, Long> {
     Page<Album> findByArtistaIdAndAnoLancamento(Long artistaId, Integer anoLancamento, Pageable pageable);
 
     boolean existsByArtistaId(Long artistaId);
+
+    Optional<Album> findByFonteExternaAndIdExterno(String fonteExterna, String idExterno);
+
+    java.util.List<Album> findByFonteExternaAndIdExternoIn(String fonteExterna, java.util.Collection<String> idsExternos);
+
+    java.util.List<Album> findByArtistaId(Long artistaId);
+
+    long countByArtistaId(Long artistaId);
+
+    @Query("select a.artista.id, count(a) from Album a group by a.artista.id")
+    java.util.List<Object[]> contarPorArtista();
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Album a set a.artista.id = :destinoId where a.artista.id = :origemId")
+    int moverAlbuns(@Param("origemId") Long origemId, @Param("destinoId") Long destinoId);
 }

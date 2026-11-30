@@ -31,6 +31,12 @@ public class Artista {
     @Column(name = "inicio_carreira")
     private LocalDate inicioCarreira;
 
+    @Column(name = "fonte_externa", length = 20)
+    private String fonteExterna;
+
+    @Column(name = "id_externo", length = 64)
+    private String idExterno;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;
 
@@ -90,5 +96,21 @@ public class Artista {
 
     public void setCriadoEm(LocalDateTime criadoEm) {
         this.criadoEm = criadoEm;
+    }
+
+    public String getFonteExterna() {
+        return fonteExterna;
+    }
+
+    public void setFonteExterna(String fonteExterna) {
+        this.fonteExterna = fonteExterna;
+    }
+
+    public String getIdExterno() {
+        return idExterno;
+    }
+
+    public void setIdExterno(String idExterno) {
+        this.idExterno = idExterno;
     }
 }
