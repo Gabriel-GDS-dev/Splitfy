@@ -99,11 +99,21 @@ public class CatalogExceptionHandler {
         return build(ex.getStatusCode(), ex.getReason(), request, List.of());
     }
 
+    @ExceptionHandler(CatalogoExternoException.class)
+    public ResponseEntity<ErroResponse> handleCatalogoExterno(CatalogoExternoException ex, HttpServletRequest request) {
+        return build(ex.getStatus(), ex.getMessage(), request, List.of(), ex.getCodigo());
+    }
+
     private ResponseEntity<ErroResponse> build(HttpStatusCode status, String mensagem, HttpServletRequest request,
                                                List<ErroResponse.CampoErro> campos) {
+        return build(status, mensagem, request, campos, null);
+    }
+
+    private ResponseEntity<ErroResponse> build(HttpStatusCode status, String mensagem, HttpServletRequest request,
+                                               List<ErroResponse.CampoErro> campos, String codigo) {
         String erro = status instanceof HttpStatus hs ? hs.getReasonPhrase() : String.valueOf(status.value());
         ErroResponse body = new ErroResponse(
-                LocalDateTime.now(), status.value(), erro, mensagem, request.getRequestURI(), campos);
+                LocalDateTime.now(), status.value(), erro, mensagem, request.getRequestURI(), campos, codigo);
         return ResponseEntity.status(status).body(body);
     }
 }

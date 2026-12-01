@@ -1,0 +1,92 @@
+### Catálogo externo (MusicBrainz), duplicatas e mesclagem de artistas — Karen
+# Tudo exige ADMIN. Faça login, copie tokenAcesso e cole abaixo (somente o token).
+# O MusicBrainz aceita ~1 requisição por segundo; a API serializa as chamadas e guarda cache de 1 hora.
+
+@base = http://localhost:8080
+@token = COLE_TOKEN_ADMIN_AQUI
+# Ids do MusicBrainz usados nos exemplos (Radiohead e OK Computer)
+@artistaExterno = a74b1b7f-71a5-4011-9441-d0b5e4122711
+@albumExterno = b1392450-e666-3926-a536-22c65f834433
+
+### Login (ADMIN) -> copie tokenAcesso
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@exemplo.com",
+  "senha": "suaSenha"
+}
+
+############################################################
+# CATÁLOGO EXTERNO (somente leitura)
+############################################################
+
+### Buscar artistas -> 200, cada item com jaCadastrado e idLocal
+GET {{base}}/api/catalogo-externo/artistas?q=Radiohead
+Authorization: Bearer {{token}}
+
+### Álbuns de estúdio do artista, por ano -> 200 (ao vivo e coletâneas ficam de fora)
+GET {{base}}/api/catalogo-externo/artistas/{{artistaExterno}}/albuns
+Authorization: Bearer {{token}}
+
+### Álbum com faixas (edição oficial mais antiga) -> 200; não grava nada
+GET {{base}}/api/catalogo-externo/albuns/{{albumExterno}}
+Authorization: Bearer {{token}}
+
+### ERRO: busca com 1 caractere -> 400 PARAMETRO_INVALIDO
+GET {{base}}/api/catalogo-externo/artistas?q=a
+Authorization: Bearer {{token}}
+
+### ERRO: id que não é MBID -> 400 PARAMETRO_INVALIDO
+GET {{base}}/api/catalogo-externo/artistas/radiohead/albuns
+Authorization: Bearer {{token}}
+
+### ERRO: MBID inexistente -> 404 NAO_ENCONTRADO_NO_CATALOGO_EXTERNO
+GET {{base}}/api/catalogo-externo/albuns/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+############################################################
+# DUPLICATAS E MESCLAGEM
+############################################################
+
+### Possíveis duplicatas (limiar padrão 0.85) -> 200
+GET {{base}}/api/artistas/duplicatas?limiar=0.85
+Authorization: Bearer {{token}}
+
+### Com opinião da IA nos pares REVISAR (0,75 a 0,90). IA desligada -> 200 com avisoIa = IA_DESABILITADA
+GET {{base}}/api/artistas/duplicatas?limiar=0.75&usarIa=true
+Authorization: Bearer {{token}}
+
+### ERRO: limiar fora de 0.5 a 1.0 -> 400
+GET {{base}}/api/artistas/duplicatas?limiar=2
+Authorization: Bearer {{token}}
+
+### Mesclar: move os álbuns do 7 para o 1 e exclui o 7 -> 200 (troque pelos ids reais)
+POST {{base}}/api/artistas/mesclar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "origemId": 7,
+  "destinoId": 1
+}
+
+### ERRO: repetir a mesma mesclagem -> 404 (a origem já foi excluída)
+POST {{base}}/api/artistas/mesclar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "origemId": 7,
+  "destinoId": 1
+}
+
+### ERRO: origem igual ao destino -> 400
+POST {{base}}/api/artistas/mesclar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "origemId": 1,
+  "destinoId": 1
+}

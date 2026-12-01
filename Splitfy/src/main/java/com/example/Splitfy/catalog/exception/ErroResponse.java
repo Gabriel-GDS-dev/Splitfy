@@ -12,7 +12,9 @@ public record ErroResponse(
         @Schema(example = "Not Found") String erro,
         @Schema(example = "Artista com id 99 não encontrado") String mensagem,
         @Schema(example = "/api/artistas/99") String caminho,
-        @Schema(description = "Preenchido apenas em erros de validação") List<CampoErro> errosDeCampo
+        @Schema(description = "Preenchido apenas em erros de validação") List<CampoErro> errosDeCampo,
+        @Schema(description = "Código estável para o front tratar o erro (ex.: JA_CADASTRADO); pode ser nulo",
+                example = "CATALOGO_EXTERNO_INDISPONIVEL") String codigo
 ) {
 
     public record CampoErro(@Schema(example = "nome") String campo,
