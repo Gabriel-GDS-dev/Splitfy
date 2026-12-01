@@ -1,8 +1,8 @@
 "use strict";
-const CACHE = "splitfy-shell-v2";
+const CACHE = "splitfy-shell-v3";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/assets/styles.css",
     "/assets/lucide.min.js", "/assets/auth.js", "/assets/providers.js", "/assets/app.js",
-    "/assets/pwa.js", "/assets/album-covers.png", "/assets/icons/icon.svg",
+    "/assets/discover.js", "/assets/pwa.js", "/assets/album-covers.png", "/assets/icons/icon.svg",
     "/assets/icons/icon-192.png", "/assets/icons/icon-512.png",
     "/assets/icons/icon-maskable-512.png", "/assets/icons/apple-touch-icon.png"];
 const PUBLIC_FILES = new Set(SHELL);

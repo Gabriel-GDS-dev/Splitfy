@@ -69,6 +69,14 @@ class ClientesCatalogoHttpTest {
         assertThat(client.gerarJson("genero", "", Map.of(), Map.of())).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM catalogo_ia_uso WHERE usuario_id=87652", Integer.class)).isEqualTo(2);
     }
+    @Test void musicbrainzAceitaUrlBaseSemBarraFinal() {
+        server.createContext("/release-group", e -> {
+            byte[] body = "{\"release-group-count\":0,\"release-groups\":[]}".getBytes(StandardCharsets.UTF_8);
+            e.sendResponseHeaders(200, body.length); e.getResponseBody().write(body); e.close();
+        });
+        var client = new MusicBrainzCatalogoClient(base.substring(0, base.length() - 1), "Splitfy/test");
+        assertThat(client.listarAlbuns(CatalogoInteligenteIntegracaoTest.ARTISTA)).isEmpty();
+    }
     @Test void musicbrainzSelecionaEdicaoOficialMaisAntigaMapeiaFaixasEUsaCache() {
         var chamadas = new AtomicInteger(); var userAgent = new AtomicReference<String>();
         String album = CatalogoInteligenteIntegracaoTest.ALBUM, artista = CatalogoInteligenteIntegracaoTest.ARTISTA;

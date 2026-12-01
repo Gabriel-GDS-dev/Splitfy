@@ -12,6 +12,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @RestController
 @RequestMapping("/api/usuarios/{usuarioId}/perfil")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') or #p0.toString() == authentication.name")
 public class PerfilController {
 
     private final PerfilService perfilService;
@@ -20,6 +21,15 @@ public class PerfilController {
         this.perfilService = perfilService;
     }
 
+    @GetMapping("/preferencia-ia")
+    public com.example.Splitfy.catalog.dto.PreferenciaIaResponse preferencia(@PathVariable Long usuarioId) {
+        return new com.example.Splitfy.catalog.dto.PreferenciaIaResponse(perfilService.buscarPreferenciaIa(usuarioId));
+    }
+    @PutMapping("/preferencia-ia")
+    public com.example.Splitfy.catalog.dto.PreferenciaIaResponse preferencia(@PathVariable Long usuarioId,
+            @RequestBody com.example.Splitfy.catalog.dto.PreferenciaIaRequest request) {
+        return new com.example.Splitfy.catalog.dto.PreferenciaIaResponse(perfilService.atualizarPreferenciaIa(usuarioId, request.permitirPersonalizacao()));
+    }
     @GetMapping
     public PerfilResponse buscarPerfil(@PathVariable Long usuarioId) {
         return perfilService.buscarPorUsuario(usuarioId);

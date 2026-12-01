@@ -4,7 +4,7 @@ ALTER TABLE perfil
 CREATE TABLE resumo_usuario (
     id BIGSERIAL PRIMARY KEY,
     usuario_id BIGINT NOT NULL REFERENCES usuario(id),
-    periodo CHAR(7) NOT NULL,
+    periodo VARCHAR(7) NOT NULL,
     numeros TEXT NOT NULL,
     texto TEXT NOT NULL,
     gerado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

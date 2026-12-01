@@ -71,7 +71,7 @@ Cada integrante mantém sua seção abaixo. **"Banco disponível"** significa qu
 
 ### Gabriel — gênero e música
 
-- **IA e importação no backend:** sugestão/aplicação de gênero em `POST /api/musicas/{id}/classificar-genero` (ADMIN), busca inteligente em `POST /api/musicas/busca-inteligente` (USER/ADMIN) e fluxo de prévia, criação, continuação, consulta e cancelamento em `/api/importacoes` (ADMIN). Importação por álbum com deduplicação por ID externo e registro de erros por faixa. A migration nova é V14, pois V11–V13 já existem nesta branch.
+- **IA e importação no backend:** sugestão/aplicação de gênero em `POST /api/musicas/{id}/classificar-genero` (ADMIN), busca inteligente em `POST /api/musicas/busca-inteligente` (USER/ADMIN) e fluxo de prévia, criação, continuação, consulta e cancelamento em `/api/importacoes` (ADMIN). Importação por álbum com deduplicação por ID externo e registro de erros por faixa. A migration de catálogo inteligente é V16 na integração completa.
 - **Configuração e integração:** IA opcional, desligada por padrão; sem provedor usa tags e busca comum. Interfaces permitem integração posterior com a base de IA e os serviços de catálogo dos demais integrantes. Veja [contratos, configuração e validação](docs/ia-generos-musicas.md). Exemplos `.http` na pasta `Splitfy/http/` e endpoints no grupo Swagger `generos-e-musicas`.
 - **Banco disponível:** migrations `V5__create_genero.sql` e `V6__create_musica.sql`.
 - **API disponível nesta branch:** cadastro, consulta, atualização e exclusão de gêneros em `/api/generos` e de músicas em `/api/musicas`. A música possui busca por título, gênero e álbum. O play simulado fica em `/api/musicas/{id}/play` e recebe a integração com o histórico descrita na seção de Luis Gabriel.
@@ -116,3 +116,48 @@ Cada integrante mantém sua seção abaixo. **"Banco disponível"** significa qu
 ## Como manter este README
 
 Ao integrar uma parte nova, o responsável atualiza sua própria seção com o estado real do banco e da API, os endpoints disponíveis, as dependências de outros módulos e um exemplo de validação. Se mudar o modo de executar a aplicação, atualize também **Como executar**. Documente como concluído apenas o comportamento já presente e validado no código integrado.
+## Integração da equipe — 30/11/2026
+
+As alterações novas foram reunidas das branches `karen/catalogo-externo`,
+`plalistiavictor`, `ResumoMensal`, `fix/playlist-privada` e do trabalho local em
+`codex/reduce-hobby-cpu`, sobre a main atualizada. As branches históricas de
+usuário/perfil e catálogo contêm estruturas antigas já substituídas na aplicação
+integrada; elas não devem ser mescladas como cópias adicionais do projeto.
+
+No site, **Para você** reúne recomendações, busca inteligente, geração e revisão
+de playlists, resumo mensal e autorização para personalização do texto com IA.
+**Gerenciar catálogo**, disponível para ADMIN, oferece busca de artistas e álbuns
+no MusicBrainz, prévia das faixas, criação/consulta/continuação/cancelamento de
+importações, classificação de gênero, revisão de duplicatas e consulta de uso da IA.
+Cada clique em continuar processa um álbum; fechar o navegador não executa trabalho
+em segundo plano. Guarde o número da importação para recuperar seu progresso.
+
+Os recursos com regras locais funcionam com IA desabilitada. Para ativar o provedor,
+configure somente no servidor `IA_API_KEY`, `IA_MODELO` e `IA_ENABLED=true`
+(ou `SPLITFY_IA_ENABLED=true`). Importar metadados não fornece arquivos MP3;
+a reprodução exige links de provedores ou áudio previamente cadastrado.
+
+As migrations ficaram com versões únicas: V14 uso de IA, V15 IDs externos,
+V16 importação/busca/classificação, V17 moderação de playlists e V18 resumo mensal.
+As mudanças não foram aplicadas ao banco de produção nesta integração.
+
+Validação local: 246 testes Java em H2, 31 testes Node do frontend e 20 testes
+selecionados em PostgreSQL 18 passaram. A aplicação empacotada também foi aberta
+no Edge automatizado, com PostgreSQL descartável: recomendações, busca, geração e
+salvamento de playlist, resumo, preferência, classificação, duplicatas, consumo de
+IA, permissões USER/ADMIN e telas de 1440 e 390 pixels. O fluxo visual de importação
+foi validado com respostas controladas; importação e deduplicação no backend foram
+cobertas pelos testes Java. Não foi feita chamada a modelo pago nem validada
+reprodução real em Spotify/YouTube, disponibilidade ao vivo do MusicBrainz ou
+execução em produção na Vercel.
+
+O script `scripts/validar-integracao-front.cjs` exige Playwright, Edge, `psql`, a
+aplicação em execução e um banco **descartável**. Defina `SPLITFY_TEST_DISPOSABLE=1`,
+`SPLITFY_TEST_URL`, `SPLITFY_TEST_PSQL`, `SPLITFY_TEST_PGPORT`,
+`SPLITFY_TEST_PGUSER` e `SPLITFY_TEST_PGDATABASE` conforme o ambiente. O script cria
+usuários, promove um usuário de teste para ADMIN e grava dados fictícios. Salva o
+resultado e capturas em `.codex-validation/`, fora do Git.
+
+Após despausar a Vercel, confirme que o deployment usa o commit mais recente da
+main e aguarde a inicialização e as migrations antes de testar. Esta integração
+não despausou o projeto nem realizou publicação manual.

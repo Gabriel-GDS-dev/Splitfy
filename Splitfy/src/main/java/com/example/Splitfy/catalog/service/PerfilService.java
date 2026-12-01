@@ -35,9 +35,7 @@ public class PerfilService {
     @Transactional(readOnly = true)
     public boolean buscarPreferenciaIa(Long usuarioId) {
         validarUsuario(usuarioId);
-        Perfil perfil = perfilRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new UsuarioNotFoundException("Perfil nao encontrado."));
-        return perfil.isPermitePersonalizacao();
+        return perfilRepository.findByUsuarioId(usuarioId).map(Perfil::isPermitePersonalizacao).orElse(false);
     }
 
     @Transactional

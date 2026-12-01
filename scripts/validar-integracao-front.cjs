@@ -1,0 +1,43 @@
+const {chromium}=require('playwright');
+const fs=require('fs'), {execFileSync}=require('child_process'),assert=require('assert/strict');
+if (!process.env.SPLITFY_TEST_DISPOSABLE) throw Error('Use somente banco descartável e defina SPLITFY_TEST_DISPOSABLE=1.');
+const base=process.env.SPLITFY_TEST_URL || 'http://127.0.0.1:18080';
+async function api(path,method='GET',body,token){const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}); const text=await r.text(); let d;try{d=JSON.parse(text)}catch{d=text}assert.ok(r.ok,`${path} ${r.status} ${text}`);return d;}
+(async()=>{
+const suffix=Date.now(); const email=`browser${suffix}@test.local`,pw='TesteLocal123!';
+const u=await api('/api/usuarios','POST',{nome:'Teste integração',email,senha:pw,dataNascimento:'2000-01-01'});
+execFileSync(process.env.SPLITFY_TEST_PSQL || 'psql',['-h','127.0.0.1','-p',process.env.SPLITFY_TEST_PGPORT || '55441','-U',process.env.SPLITFY_TEST_PGUSER || 'splitfy_test','-d',process.env.SPLITFY_TEST_PGDATABASE || 'splitfy_integracao','-c',`UPDATE usuario SET role='ADMIN' WHERE id=${u.id}`]);
+const token=(await api('/api/auth/login','POST',{email,senha:pw})).tokenAcesso;
+const a=await api('/api/artistas','POST',{nome:'Artista do browser '+suffix},token);
+const al=await api('/api/albuns','POST',{titulo:'Album do browser',artistaId:a.id,anoLancamento:2026},token);
+const g=await api('/api/generos','POST',{nome:'Genero browser '+suffix},token);
+for(let i=1;i<=5;i++) await api('/api/musicas','POST',{titulo:'Faixa browser '+i,albumId:al.id,generoId:g.id,duracaoSegundos:180},token);
+const browser=await chromium.launch({headless:true,channel:'msedge'});const page=await browser.newPage({viewport:{width:1440,height:1000}});await page.route('**/assets/styles.css',r=>r.fulfill({path:require('path').resolve('Splitfy/src/main/resources/static/assets/styles.css'),contentType:'text/css'}));const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.goto(base);await page.locator('#login-form [name=email]').fill(email);await page.locator('#login-form [name=senha]').fill(pw);await page.locator('#login-submit').click();await page.waitForFunction(()=>document.querySelector('#connection-label').textContent==='API conectada');
+await page.locator('[data-route=descobrir].nav-item').click();
+await page.locator('[data-discover=recommend]').click();await page.waitForFunction(()=>document.querySelector('#recommend-results').textContent.includes('Faixa'));
+await page.locator('[data-feature-form=search] input').fill('Faixa browser');await page.locator('[data-feature-form=search] button').click();await page.waitForFunction(()=>document.querySelector('#smart-results').textContent.includes('Faixa browser'));
+await page.locator('[data-feature-form=generate] [name=prompt]').fill('Músicas para estudar');await page.locator('[data-feature-form=generate] button').click();await page.locator('[data-feature-form=save-draft]').waitFor();
+await page.locator('[data-feature-form=save-draft] button').click();await page.waitForFunction(()=>document.querySelector('#generate-status').textContent.includes('Playlist salva'));
+await page.locator('[data-feature-form=summary] button').click();await page.waitForFunction(()=>document.querySelector('#summary-results').textContent.includes('reproduções'));
+await page.locator('[data-discover=preference]').click();await page.waitForFunction(()=>document.querySelector('#preference-results').textContent.includes('desativada'));
+await page.screenshot({path:'.codex-validation/para-voce-desktop.png',fullPage:true});
+await page.locator('[data-route=catalogo].nav-item').click();await page.locator('[data-discover=usage]').click();await page.waitForFunction(()=>document.querySelector('#usage-status').textContent.includes('desabilitada'));
+await page.locator('[data-feature-form=classify] button').click();await page.locator('[data-discover=apply-genre]').waitFor();await page.locator('[data-discover=apply-genre]').click();await page.waitForFunction(()=>document.querySelector('#classify-status').textContent.includes('aplicado'));
+await page.locator('[data-feature-form=duplicates] button').click();await page.waitForFunction(()=>!document.querySelector('#duplicates-status').textContent.includes('Processando'));
+// Contrato visual da importação com respostas controladas; serviços reais cobertos nos testes Java.
+const mbid='a0000000-0000-0000-0000-000000000001';
+await page.route('**/api/catalogo-externo/artistas?q=*',r=>r.fulfill({json:[{idExterno:mbid,nome:'Artista de teste'}]}));
+await page.route('**/api/catalogo-externo/artistas/*/albuns',r=>r.fulfill({json:[{idExterno:mbid,titulo:'Album de teste',ano:2026}]}));
+await page.route('**/api/importacoes/previa',r=>r.fulfill({json:{totais:{faixasNovas:1},albuns:[{idExterno:mbid,titulo:'Album de teste',artista:'Artista de teste',faixas:[{titulo:'Faixa de teste'}]}]}}));
+await page.route('**/api/importacoes',r=>r.fulfill({status:202,json:{id:123,status:'PENDENTE',albunsProcessados:0,totalAlbuns:1,faixasCriadas:0,faixasIgnoradas:0,erros:[]}}));
+await page.route('**/api/importacoes/123/continuar',r=>r.fulfill({json:{id:123,status:'CONCLUIDA',albunsProcessados:1,totalAlbuns:1,faixasCriadas:1,faixasIgnoradas:0,erros:[]}}));
+await page.locator('[data-feature-form=external] input').fill('Artista de teste');await page.locator('[data-feature-form=external] button').click();await page.locator('[data-discover=albums]').click();await page.locator('[data-discover=album-preview]').click();await page.locator('[data-feature-form=import]').waitFor();await page.locator('[data-feature-form=import] button').click();await page.locator('[data-discover=continue-import]').click();await page.waitForFunction(()=>document.querySelector('#import-results').textContent.includes('CONCLUIDA'));
+await page.screenshot({path:'.codex-validation/catalogo-desktop.png',fullPage:true});
+await page.setViewportSize({width:390,height:844});await page.waitForTimeout(400);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'.codex-validation/catalogo-mobile.png',fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+await page.locator('#mobile-menu').click();await page.locator('[data-route=descobrir].nav-item').click();await page.screenshot({path:'.codex-validation/para-voce-mobile.png',fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+const user=await api('/api/usuarios','POST',{nome:'USER browser',email:`user${suffix}@test.local`,senha:pw,dataNascimento:'2000-01-01'});
+await page.locator('#session-button').click();await page.locator('#login-form [name=email]').fill(`user${suffix}@test.local`);await page.locator('#login-form [name=senha]').fill(pw);await page.locator('#login-submit').click();await page.waitForFunction(()=>document.querySelector('#connection-label').textContent==='API conectada');assert.equal(await page.locator('[data-route=catalogo].nav-item').isVisible(),false);
+await page.goto(base+'/#catalogo');await page.waitForFunction(()=>!document.querySelector('[data-view=inicio]').hidden);assert.equal(await page.locator('[data-view=catalogo]').isVisible(),false);
+assert.deepEqual(errors,[]);fs.writeFileSync('.codex-validation/integracao-browser.json',JSON.stringify({passed:['recomendacoes','busca inteligente','geracao e salvamento de playlist','resumo mensal','preferencia','consumo IA','classificacao de genero','duplicatas','importacao no front com respostas controladas','desktop e mobile sem overflow','rotas ADMIN bloqueadas para USER'],errors},null,2));console.log('PASS browser integration');await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

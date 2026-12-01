@@ -20,7 +20,7 @@ public class MusicBrainzCatalogoClient implements CatalogoExternoClient {
     public MusicBrainzCatalogoClient(
             @Value("${splitfy.musicbrainz.base-url:https://musicbrainz.org/ws/2/}") String base,
             @Value("${splitfy.musicbrainz.user-agent:Splitfy/1.0 (https://github.com/Gabriel-GDS-dev/Splitfy)}") String userAgent) {
-        this.base = base; this.userAgent = userAgent;
+        this.base = base.replaceAll("/+$", "") + "/"; this.userAgent = userAgent;
     }
     @Override public List<String> listarAlbuns(String artistaId) {
         String id = TextoCatalogo.mbid(artistaId);

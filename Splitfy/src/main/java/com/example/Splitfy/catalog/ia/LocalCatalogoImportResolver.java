@@ -1,53 +1,37 @@
 package com.example.Splitfy.catalog.ia;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.example.Splitfy.catalog.entity.Artista;
+import com.example.Splitfy.catalog.externo.ArtistaImportService;
+import com.example.Splitfy.catalog.externo.AlbumImportService;
 import org.springframework.stereotype.Component;
-import java.util.*;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 
-/** Adaptador temporario: reaproveita os registros locais sem mudar os modulos de artista/album. */
+/** Integra a importação de faixas com a deduplicação do catálogo da equipe. */
 @Component
 public class LocalCatalogoImportResolver implements CatalogoImportResolver {
-    private final JdbcTemplate jdbc;
-    public LocalCatalogoImportResolver(JdbcTemplate jdbc) { this.jdbc = jdbc; }
-    private Long referencia(String tipo, String externo) {
-        var ids = jdbc.queryForList("SELECT r.id_local FROM catalogo_importacao_referencia r JOIN "
-                + (tipo.equals("ALBUM") ? "album" : "artista")
-                + " t ON t.id=r.id_local WHERE r.tipo=? AND r.fonte='MUSICBRAINZ' AND r.id_externo=?", Long.class, tipo, externo);
-        return ids.isEmpty() ? null : ids.getFirst();
+    private final ArtistaImportService artistas;
+    private final AlbumImportService albuns;
+    public LocalCatalogoImportResolver(ArtistaImportService artistas, AlbumImportService albuns) {
+        this.artistas = artistas; this.albuns = albuns;
     }
-    @Override public Long artistaLocal(CatalogoExternoClient.AlbumExterno album) {
-        Long ref = referencia("ARTISTA", album.artistaId());
-        if (ref != null) return ref;
-        var ids = jdbc.query("SELECT id,nome FROM artista ORDER BY id", (rs, row) ->
-                Map.entry(rs.getLong("id"), rs.getString("nome")));
-        var matches = ids.stream().filter(e -> TextoCatalogo.normalizar(e.getValue()).equals(TextoCatalogo.normalizar(album.artista()))).toList();
-        if (matches.size() > 1) throw new CatalogoIaException(409, "CATALOGO_AMBIGUO", "Mais de um artista local corresponde ao nome. Revise o catalogo.");
-        return matches.isEmpty() ? null : matches.getFirst().getKey();
+    private com.example.Splitfy.catalog.externo.CatalogoExternoClient.ArtistaExterno artista(CatalogoExternoClient.AlbumExterno a) {
+        return new com.example.Splitfy.catalog.externo.CatalogoExternoClient.ArtistaExterno("MUSICBRAINZ", a.artistaId(), a.artista(), null, null, null);
     }
-    @Override public Long albumLocal(CatalogoExternoClient.AlbumExterno album) {
-        Long ref = referencia("ALBUM", album.idExterno());
-        if (ref != null) return ref;
-        Long artista = artistaLocal(album);
-        if (artista == null) return null;
-        var matches = jdbc.query("SELECT id,titulo FROM album WHERE artista_id=? ORDER BY id", (rs, row) ->
-                Map.entry(rs.getLong("id"), rs.getString("titulo")), artista).stream()
-                .filter(e -> TextoCatalogo.normalizar(e.getValue()).equals(TextoCatalogo.normalizar(album.titulo()))).toList();
-        if (matches.size() > 1) throw new CatalogoIaException(409, "CATALOGO_AMBIGUO", "Mais de um album local corresponde ao titulo. Revise o catalogo.");
-        return matches.isEmpty() ? null : matches.getFirst().getKey();
+    private com.example.Splitfy.catalog.externo.CatalogoExternoClient.AlbumExterno album(CatalogoExternoClient.AlbumExterno a) {
+        return new com.example.Splitfy.catalog.externo.CatalogoExternoClient.AlbumExterno("MUSICBRAINZ", a.idExterno(), a.titulo(), a.ano(), a.capaUrl(), a.artistaId(), a.artista());
     }
-    @Override public long resolverOuCriar(CatalogoExternoClient.AlbumExterno album) {
-        Long artista = artistaLocal(album);
-        if (artista == null) artista = JdbcIds.inserir(jdbc, "INSERT INTO artista(nome) VALUES (?)", album.artista());
-        salvarReferencia("ARTISTA", album.artistaId(), artista);
-        Long id = albumLocal(album);
-        if (id == null) id = JdbcIds.inserir(jdbc, "INSERT INTO album(titulo,ano_lancamento,capa_url,artista_id) VALUES (?,?,?,?)",
-                album.titulo(), album.ano(), album.capaUrl(), artista);
-        salvarReferencia("ALBUM", album.idExterno(), id);
-        return id;
+    private Artista encontrarArtista(CatalogoExternoClient.AlbumExterno a) {
+        return artistas.encontrarExistentes(List.of(artista(a))).get(a.artistaId());
     }
-    private void salvarReferencia(String tipo, String externo, long local) {
-        // Chamado sob o lock de importacao; substitui mapeamento caso o registro local tenha sido removido.
-        jdbc.update("DELETE FROM catalogo_importacao_referencia WHERE tipo=? AND fonte='MUSICBRAINZ' AND id_externo=?", tipo, externo);
-        jdbc.update("INSERT INTO catalogo_importacao_referencia(tipo,fonte,id_externo,id_local) VALUES (?,'MUSICBRAINZ',?,?)", tipo, externo, local);
+    @Override public Long artistaLocal(CatalogoExternoClient.AlbumExterno a) {
+        Artista local = encontrarArtista(a); return local == null ? null : local.getId();
+    }
+    @Override public Long albumLocal(CatalogoExternoClient.AlbumExterno a) {
+        var local = albuns.encontrarExistentes(List.of(album(a)), encontrarArtista(a)).get(a.idExterno());
+        return local == null ? null : local.getId();
+    }
+    @Override @Transactional public long resolverOuCriar(CatalogoExternoClient.AlbumExterno a) {
+        return albuns.resolverOuCriar(album(a), artistas.resolverOuCriar(artista(a))).getId();
     }
 }

@@ -15,6 +15,7 @@ public class ResumoUsuarioController {
     }
 
     @GetMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') or #p0.toString() == authentication.name")
     public ResumoUsuarioResponse buscarResumo(
             @PathVariable Long usuarioId,
             @RequestParam String periodo) {

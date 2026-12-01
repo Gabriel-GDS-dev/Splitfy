@@ -17,6 +17,7 @@
     <script defer src="./assets/auth.js"></script>
     <script defer src="./assets/providers.js"></script>
     <script defer src="./assets/app.js"></script>
+    <script defer src="./assets/discover.js"></script>
     <script defer src="./assets/pwa.js"></script>
 </head>
 <body>
@@ -36,6 +37,8 @@
             <button class="nav-item" type="button" data-route="albuns"><i data-lucide="disc-3"></i><span>Álbuns</span></button>
             <button class="nav-item" type="button" data-route="generos"><i data-lucide="radio-tower"></i><span>Gêneros</span></button>
 
+            <button class="nav-item" type="button" data-route="descobrir"><i data-lucide="sparkles"></i><span>Para você</span></button>
+            <button class="nav-item" type="button" data-route="catalogo" data-admin-only hidden><i data-lucide="download"></i><span>Gerenciar catálogo</span></button>
             <span class="nav-label">Minha música</span>
             <button class="nav-item" type="button" data-route="playlists"><i data-lucide="list-music"></i><span>Playlists</span></button>
             <button class="nav-item" type="button" data-route="avaliacoes"><i data-lucide="heart"></i><span>Avaliações</span></button>
@@ -115,6 +118,14 @@
                 </section>
             </section>
 
+            <section class="view" data-view="descobrir" hidden>
+                <div class="view-heading"><div><span class="eyebrow">Seu ritmo</span><h1>Para você</h1><p>Descubra músicas, crie coleções e acompanhe seu mês.</p></div></div>
+                <div id="discover-root"></div>
+            </section>
+            <section class="view" data-view="catalogo" hidden>
+                <div class="view-heading"><div><span class="eyebrow">Administração</span><h1>Gerenciar catálogo</h1><p>Importe músicas, organize gêneros e revise artistas duplicados.</p></div></div>
+                <div id="catalog-root"></div>
+            </section>
             <section class="view" data-view="musicas" hidden>
                 <div class="view-heading">
                     <div><span class="eyebrow">Catálogo</span><h1>Músicas</h1><p id="songs-count"></p></div>

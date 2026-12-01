@@ -6,7 +6,7 @@
 
     const validRoutes = new Set([
         "inicio", "musicas", "artistas", "albuns", "generos",
-        "playlists", "avaliacoes", "historico", "usuarios"
+        "playlists", "avaliacoes", "historico", "usuarios", "descobrir", "catalogo"
     ]);
 
     const state = {
@@ -81,6 +81,8 @@
         confirmAction: document.querySelector("#confirm-action"),
         toast: document.querySelector("#toast")
     };
+
+    window.splitfyApp = { request, state, reload: loadAll, play: playSong, escapeHtml, showToast, askConfirmation, openEditor };
 
     const audio = new Audio();
     audio.preload = "metadata";
@@ -589,10 +591,11 @@
             elements.playlistDetail.innerHTML = emptyState("list-music", "Selecione uma playlist", "Os detalhes e as faixas aparecerão aqui.");
             return;
         }
+        const canEdit = window.splitfyAuth.getSession()?.role === "ADMIN" || playlist.usuarioId === window.splitfyAuth.getSession()?.userId;
         const tracks = state.playlistTracks.get(playlist.id) || [];
         const trackRows = tracks.map((entry, index) => {
             const song = songById(entry.musicaId) || { id: entry.musicaId, titulo: entry.musicaTitulo, duracaoSegundos: 0, reproducoes: 0 };
-            const actions = `${actionButton("play", "Reproduzir", "play-song", song.id, "play-action")}${actionButton("list-x", "Remover da playlist", "remove-track", song.id)}`;
+            const actions = `${actionButton("play", "Reproduzir", "play-song", song.id, "play-action")}${canEdit ? actionButton("list-x", "Remover da playlist", "remove-track", song.id) : ""}`;
             return trackRow(song, index, actions);
         }).join("");
         elements.playlistDetail.innerHTML = `
@@ -603,7 +606,8 @@
                     <h2>${escapeHtml(playlist.nome)}</h2>
                     <p>${escapeHtml(playlist.descricao || "Sem descrição.")}</p>
                     <p>${escapeHtml(userById(playlist.usuarioId)?.nome || "Usuário")} · ${tracks.length} ${tracks.length === 1 ? "faixa" : "faixas"}</p>
-                    <div class="playlist-detail-actions">
+                    ${playlist.geradaPorIa ? "<p>Gerada com IA</p>" : ""}${playlist.moderacaoStatus === "EM_REVISAO" ? '<p role="status">Em revisão: a playlist permanece privada. Edite o texto para revisar a moderação.</p>' : ""}
+                    <div class="playlist-detail-actions" ${canEdit ? "" : "hidden"}>
                         <button class="primary-button" type="button" data-action="add-track" data-id="${playlist.id}"><i data-lucide="list-plus"></i><span>Adicionar faixa</span></button>
                         <button class="secondary-button" type="button" data-action="edit-playlist" data-id="${playlist.id}"><i data-lucide="pencil"></i><span>Editar</span></button>
                         <button class="secondary-button" type="button" data-action="delete-playlist" data-id="${playlist.id}"><i data-lucide="trash-2"></i><span>Excluir</span></button>
@@ -732,8 +736,9 @@
         if (!validRoutes.has(route)) route = "inicio";
         const session = window.splitfyAuth.getSession();
         const admin = session?.role === "ADMIN";
-        if (route === "usuarios" && !admin) route = "inicio";
+        if (["usuarios", "catalogo"].includes(route) && !admin) route = "inicio";
         state.route = route;
+        window.dispatchEvent(new CustomEvent("splitfy:view", { detail: route }));
         document.querySelectorAll("[data-view]").forEach((view) => {
             const active = view.dataset.view === route;
             view.hidden = !active;
@@ -765,6 +770,7 @@
             const kind = item.dataset.create || item.dataset.quickAction;
             if (restricted.has(kind)) item.hidden = !admin;
         });
+        elements.contextCreate.hidden = !action || (restricted.has(action[0]) && !admin);
         document.title = route === "inicio" ? "Splitfy" : `${route[0].toUpperCase()}${route.slice(1)} · Splitfy`;
     }
 

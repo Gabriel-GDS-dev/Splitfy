@@ -61,14 +61,17 @@ public class ResumoUsuarioService {
             throw new UsuarioNotFoundException("Usuario nao encontrado.");
         }
 
-        YearMonth mes = YearMonth.parse(periodo);
+        YearMonth mes;
+        try { mes = YearMonth.parse(periodo); }
+        catch (RuntimeException erro) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Informe o periodo no formato AAAA-MM."); }
+        if (mes.isAfter(YearMonth.now())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "O periodo nao pode ser futuro.");
         String periodoFormatado = mes.toString();
 
         // Verifica se já existe um resumo salvo para o usuário e o mês.
         var resumoExistente = resumoRepository
                 .findByUsuarioIdAndPeriodo(usuarioId, periodoFormatado);
 
-        if (resumoExistente.isPresent()) {
+        if (resumoExistente.isPresent() && mes.isBefore(YearMonth.now())) {
             return converterResposta(resumoExistente.get());
         }
 
@@ -361,7 +364,7 @@ public class ResumoUsuarioService {
         numeros.set("topGeneros", objectMapper.valueToTree(topGeneros));
         numeros.put("textoGeradoPorIa", textoGeradoPorIa);
 
-        ResumoUsuario resumo = new ResumoUsuario();
+        ResumoUsuario resumo = resumoRepository.findByUsuarioIdAndPeriodo(usuarioId, periodo).orElseGet(ResumoUsuario::new);
         resumo.setUsuarioId(usuarioId);
         resumo.setPeriodo(periodo);
         resumo.setNumeros(numeros.toString());
