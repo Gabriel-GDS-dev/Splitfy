@@ -627,7 +627,7 @@
         const tracks = state.playlistTracks.get(playlist.id) || [];
         const trackRows = tracks.map((entry, index) => {
             const song = songById(entry.musicaId) || { id: entry.musicaId, titulo: entry.musicaTitulo, duracaoSegundos: 0, reproducoes: 0 };
-            const actions = `${actionButton("play", "Reproduzir", "play-song", song.id, "play-action")}${canEdit ? actionButton("list-x", "Remover da playlist", "remove-track", song.id) : ""}`;
+            const actions = canEdit ? actionButton("list-x", "Remover da playlist", "remove-track", song.id) : "";
             return trackRow(song, index, actions);
         }).join("");
         elements.playlistDetail.innerHTML = `
