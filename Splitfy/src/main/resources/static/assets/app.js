@@ -100,6 +100,7 @@
         window.splitfyProviders.stop();
         audio.onerror = null;
         audio.onplaying = null;
+        audio.onended = null;
         audio.pause();
         state.isPlaying = false;
         audio.removeAttribute("src");
@@ -1083,7 +1084,7 @@
         } catch (error) { if (version === playbackRequest) showToast(error.message); }
     }
 
-    async function playSong(id, source = null, continuing = false) {
+    async function playSong(id, source = null, continuing = false, automatic = false) {
         const song = songById(id);
         if (!song) return showToast("Música não encontrada.");
         if (!userById(state.activeUserId)?.ativo) return showToast("Selecione um usuário ativo antes de reproduzir.");
@@ -1108,7 +1109,7 @@
         }
         activeSource = chosen;
         renderPlayer();
-        if (!continuing) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (!continuing && !automatic) panel.scrollIntoView({ behavior: "smooth", block: "center" });
         const volume = document.querySelector('.player-volume input');
         volume.disabled = chosen === "SPOTIFY";
         volume.title = chosen === "SPOTIFY" ? "Use os controles do player Spotify." : "Volume";
@@ -1118,6 +1119,13 @@
         const version = playbackRequest;
         const session = window.splitfyAuth.getSession();
         let registered = false;
+        let ended = false;
+        const finished = () => {
+            if (version !== playbackRequest || ended) return;
+            ended = true;
+            state.isPlaying = false;
+            adjacentSong(1, true);
+        };
         const started = () => {
             if (version !== playbackRequest || registered) return;
             registered = true;
@@ -1140,7 +1148,8 @@
                         state.progressSeconds = position;
                         elements.playerProgress.style.width = `${duration > 0 ? Math.min(100, position / duration * 100) : 0}%`;
                     },
-                    onError: fallback
+                    onError: fallback,
+                    onEnded: finished
                 });
                 return;
             }
@@ -1153,6 +1162,7 @@
             audio.src = audioUrl;
             audio.onerror = () => fallback(new Error("Não foi possível reproduzir este MP3."));
             audio.onplaying = started;
+            audio.onended = finished;
             await audio.play();
             if (version !== playbackRequest) return;
             started();
@@ -1164,11 +1174,11 @@
         }
     }
 
-    function adjacentSong(offset) {
+    function adjacentSong(offset, automatic = false) {
         if (!state.songs.length) return;
         const currentIndex = state.songs.findIndex((song) => song.id === state.currentSongId);
         const nextIndex = currentIndex < 0 ? 0 : (currentIndex + offset + state.songs.length) % state.songs.length;
-        playSong(state.songs[nextIndex].id);
+        playSong(state.songs[nextIndex].id, null, false, automatic);
     }
 
     async function handleAction(action, id) {
@@ -1371,7 +1381,7 @@
             state.progressSeconds = audio.currentTime;
             elements.playerProgress.style.width = `${Number.isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration * 100 : 0}%`;
         });
-        for (const name of ["play", "pause", "ended"]) audio.addEventListener(name, () => {
+        for (const name of ["play", "pause"]) audio.addEventListener(name, () => {
             if (activeSource !== "MP3") return;
             state.isPlaying = !audio.paused && !audio.ended;
             renderPlayer();

@@ -1,0 +1,13 @@
+@baseUrl = http://localhost:8080
+@token = COLE_SOMENTE_O_TOKEN_JWT
+@musicaId = 1
+@importacaoId = 1
+@albumExternoId = b1392450-e666-3926-a536-22c65f834433
+
+### ADMIN: cria fila, retorna 202. Copie id para importacaoId.
+POST {{baseUrl}}/api/importacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"tipo": "ALBUM", "fonte": "MUSICBRAINZ", "idExterno": "{{albumExternoId}}", "resolverFontes": false, "classificarGenero": true}
+

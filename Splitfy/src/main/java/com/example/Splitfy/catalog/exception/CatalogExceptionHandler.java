@@ -21,6 +21,12 @@ import java.util.Map;
 @RestControllerAdvice(basePackages = "com.example.Splitfy.catalog")
 public class CatalogExceptionHandler {
 
+    @ExceptionHandler(com.example.Splitfy.catalog.ia.CatalogoIaException.class)
+    public ResponseEntity<Map<String, Object>> handleCatalogoIa(com.example.Splitfy.catalog.ia.CatalogoIaException e) {
+        return ResponseEntity.status(e.status()).body(Map.of("status", e.status(), "codigo", e.codigo(),
+                "message", e.getMessage(), "mensagem", e.getMessage(), "fields", Map.of(), "timestamp", Instant.now()));
+    }
+
     @ExceptionHandler(CatalogNotFoundException.class)
     public ResponseEntity<CatalogErrorResponse> handleNotFound(CatalogNotFoundException exception) {
         return build(HttpStatus.NOT_FOUND, exception.getMessage(), Map.of());

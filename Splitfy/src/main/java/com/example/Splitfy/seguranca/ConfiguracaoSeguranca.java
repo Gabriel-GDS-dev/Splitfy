@@ -45,6 +45,8 @@ public class ConfiguracaoSeguranca {
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/ativar").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/musicas/*/play").authenticated()
+                        .requestMatchers("/api/importacoes", "/api/importacoes/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/musicas/*/classificar-genero").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/artistas", "/api/albuns", "/api/generos", "/api/musicas").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/artistas/*", "/api/albuns/*", "/api/generos/*", "/api/musicas/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/artistas/*", "/api/albuns/*", "/api/generos/*", "/api/musicas/*").hasRole("ADMIN")

@@ -117,3 +117,86 @@ test("Spotify pronto depois da troca nao inicia a faixa antiga", async () => {
     assert.equal(h.embeds[1].plays, 1);
     assert.ok(h.embeds[0].destroyed > 0);
 });
+
+for (const source of ["MP3", "YOUTUBE", "SPOTIFY"]) test(`${source}: fim avanca uma vez e evento antigo nao pula a faixa atual`, async () => {
+    const h = nodes();
+    const songs = [{ id: 1, titulo: "Primeira" }, { id: 2, titulo: "Segunda" }];
+    const callbacks = [];
+    const advances = [];
+    const context = {
+        document: h.document, state: { activeUserId: 1, songs }, failedSources: new Set(), playbackRequest: 0,
+        window: { splitfyAuth: { getSession: () => ({ token: "teste" }) },
+            splitfyProviders: { play: async (source, url, events) => callbacks.push(events) } },
+        songById: id => songs.find(song => song.id === id), userById: () => ({ ativo: true }),
+        availableSources: () => [source], renderPlayer() {}, showToast() {},
+        clearAudio() { context.playbackRequest++; }, registerPlayback() {},
+        adjacentSong: (...args) => advances.push(args), URL: { createObjectURL: () => "blob:teste" },
+        fetch: async () => ({ ok: true, status: 200, blob: async () => ({}) }), audio: { play: async () => {} }
+    };
+    vm.createContext(context);
+    vm.runInContext(app.slice(app.indexOf("    async function playSong("), app.indexOf("    function adjacentSong(")), context);
+    await context.playSong(1);
+    const ended = source === "MP3" ? context.audio.onended : callbacks[0].onEnded;
+    ended(); ended();
+    assert.deepEqual(advances, [[1, true]]);
+    await context.playSong(2);
+    ended();
+    assert.equal(advances.length, 1);
+});
+
+test("avanco automatico segue a ordem e volta ao inicio no fim da lista", () => {
+    const calls = [];
+    const context = { state: { songs: [{ id: 10 }, { id: 20 }], currentSongId: 10 }, playSong: (...args) => calls.push(args) };
+    vm.createContext(context);
+    vm.runInContext(app.slice(app.indexOf("    function adjacentSong("), app.indexOf("    async function handleAction(")), context);
+    context.adjacentSong(1, true);
+    context.state.currentSongId = 20;
+    context.adjacentSong(1, true);
+    context.state.songs = [];
+    context.adjacentSong(1, true);
+    assert.deepEqual(calls, [[20, null, false, true], [10, null, false, true]]);
+});
+
+test("Spotify so sinaliza fim na duracao final, uma vez, sem confundir pausa ou buffering", async () => {
+    const h = providers(); let ended = 0;
+    const pending = h.player.play("SPOTIFY", "https://open.spotify.com/track/faixa", {
+        onStarted() {}, onState() {}, onProgress() {}, onEnded() { ended++; }
+    });
+    h.context.window.onSpotifyIframeApiReady(h.api);
+    await new Promise(resolve => setImmediate(resolve));
+    h.callbacks[0](); h.embeds[0].listeners.ready(); await pending;
+    const events = h.embeds[0].listeners;
+    const update = data => events.playback_update({ data: { duration: 180000, position: 0, isPaused: true, isBuffering: false, ...data } });
+    update({ position: 180000 }); // Um evento inicial nao representa reproducao encerrada.
+    events.playback_started();
+    update({ position: 179900 }); // Pausa perto do final nao encerra a faixa.
+    update({ position: 180000, isBuffering: true });
+    assert.equal(ended, 0);
+    update({ position: 180000 }); update({ position: 180000 });
+    assert.equal(ended, 1);
+    h.player.stop(); update({ position: 180000 });
+    assert.equal(ended, 1);
+});
+
+test("YouTube avanca apenas no estado encerrado e ignora eventos depois de parar", async () => {
+    const h = providers(); let events; let ended = 0;
+    h.context.window.YT = { Player: function(host, options) {
+        events = options.events;
+        return { destroy() {}, getCurrentTime: () => 0, getDuration: () => 180 };
+    } };
+    const pending = h.player.play("YOUTUBE", "https://www.youtube.com/watch?v=abcdefghijk", {
+        onStarted() {}, onState() {}, onProgress() {}, onEnded() { ended++; }
+    });
+    h.context.window.onYouTubeIframeAPIReady();
+    await new Promise(resolve => setImmediate(resolve));
+    events.onReady({ target: { setVolume() {}, playVideo() {} } }); await pending;
+    events.onStateChange({ data: 0 });
+    events.onStateChange({ data: 1 });
+    events.onStateChange({ data: 2 });
+    events.onStateChange({ data: 3 });
+    assert.equal(ended, 0);
+    events.onStateChange({ data: 0 }); events.onStateChange({ data: 0 });
+    assert.equal(ended, 1);
+    h.player.stop(); events.onStateChange({ data: 0 });
+    assert.equal(ended, 1);
+});

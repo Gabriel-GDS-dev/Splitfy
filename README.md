@@ -29,11 +29,13 @@ Requisitos: Java 21 ou superior e PostgreSQL. O projeto inclui o Maven Wrapper, 
    .\mvnw.cmd spring-boot:run
    ```
 
-O Flyway aplica as migrations de [`db/migration`](Splitfy/src/main/resources/db/migration/) na inicialização. A API fica em `http://localhost:8080/api`. Para rodar o teste existente, use `.\mvnw.cmd test` na mesma pasta; esse teste usa H2 e não substitui uma validação com PostgreSQL.
+O Flyway aplica as migrations de [`db/migration`](Splitfy/src/main/resources/db/migration/) na inicialização. A API fica em `http://localhost:8080/api`. Para rodar a suíte de testes Java, use `.\mvnw.cmd test` na mesma pasta; os testes de integração dessa suíte usam H2 e não substituem uma validação com PostgreSQL.
 
 Abra o frontend em [http://localhost:8080/](http://localhost:8080/), com a aplicação em execução. Clique em **Entrar** e informe o e-mail e a senha de um usuário existente. A sessão fica nesta aba; sair ou expirar o token exige novo login. USER acessa a biblioteca e seu histórico; a administração de usuários e alterações do catálogo exigem ADMIN.
 
 Os testes de autenticação da interface podem ser executados com Node.js: `node --test src/test/frontend/auth.test.cjs`, dentro de `Splitfy/`.
+
+Para executar todos os testes da interface, use `node --test src/test/frontend/*.test.cjs` na mesma pasta. O relatório da conferência de 03/11/2026, incluindo cenários HTTP com PostgreSQL 18 isolado, está em [`apresentacao/validacao-readme.md`](apresentacao/validacao-readme.md).
 
 Obs, Link para o Vercel:
 
@@ -64,14 +66,16 @@ Cada integrante mantém sua seção abaixo. **"Banco disponível"** significa qu
 
 ### Gabriel — gênero e música
 
+- **IA e importação no backend:** sugestão/aplicação de gênero em `POST /api/musicas/{id}/classificar-genero` (ADMIN), busca inteligente em `POST /api/musicas/busca-inteligente` (USER/ADMIN) e fluxo de prévia, criação, continuação, consulta e cancelamento em `/api/importacoes` (ADMIN). Importação por álbum com deduplicação por ID externo e registro de erros por faixa. A migration nova é V14, pois V11–V13 já existem nesta branch.
+- **Configuração e integração:** IA opcional, desligada por padrão; sem provedor usa tags e busca comum. Interfaces permitem integração posterior com a base de IA e os serviços de catálogo dos demais integrantes. Veja [contratos, configuração e validação](docs/ia-generos-musicas.md). Exemplos `.http` na pasta `Splitfy/http/` e endpoints no grupo Swagger `generos-e-musicas`.
 - **Banco disponível:** migrations `V5__create_genero.sql` e `V6__create_musica.sql`.
 - **API disponível nesta branch:** cadastro, consulta, atualização e exclusão de gêneros em `/api/generos` e de músicas em `/api/musicas`. A música possui busca por título, gênero e álbum. O play simulado fica em `/api/musicas/{id}/play` e recebe a integração com o histórico descrita na seção de Luis Gabriel.
 - **Integração:** cadastrar uma música exige um álbum e um gênero existentes. A API valida essas referências antes de salvar.
-- **Swagger:** com `SplitfyApplication` em execução, abra [Swagger UI](http://localhost:8080/swagger-ui.html). A documentação está limitada a gênero e música, incluindo filtros, exemplos JSON, respostas e registro de reprodução. As interfaces `GeneroControllerDoc` e `MusicaControllerDoc` seguem o padrão do exemplo fornecido; o springdoc 3.1.1 é compatível com Spring Boot 4.
+- **Swagger:** com `SplitfyApplication` em execução, abra [Swagger UI](http://localhost:8080/swagger-ui.html). O grupo `generos-e-musicas` documenta o catálogo de gêneros e músicas, incluindo filtros, exemplos JSON, respostas e registro de reprodução. Outros grupos documentam os demais módulos, e `splitfy-completo` reúne a API integrada. As interfaces `GeneroControllerDoc` e `MusicaControllerDoc` seguem o padrão do exemplo fornecido; o projeto usa springdoc 3.1.1 e Spring Boot 4.
 - **Execução local no IntelliJ:** `application.properties` importa opcionalmente `application-local.properties`. Esse arquivo fica fora do Git e pode definir `splitfy.jwt.secret` com uma chave aleatória de pelo menos 32 bytes. A variável `SPLITFY_JWT_SECRET`, quando informada, tem prioridade na configuração local. Em outra máquina, configure a variável conforme as instruções acima ou crie seu próprio arquivo local; não publique a chave.
 - **Autenticação no Swagger:** em **Select a definition**, selecione **seguranca-historico**. Em **Autenticação → POST /api/auth/login → Try it out**, informe o `email` e a `senha` de um usuário existente e clique em **Execute**. Na resposta 200, copie somente o valor de `tokenAcesso`, sem aspas. Volte para **generos-e-musicas**, abra **Authorize**, remova o valor antigo com **Logout** se houver e cole somente o token, sem `Bearer` e sem URL. Confirme com **Authorize → Close**. O endereço `/.well-known/oauth-protected-resource` é metadado da API, não um token. O login no site não autoriza automaticamente o Swagger. Consultas exigem USER ou ADMIN; cadastro, edição e exclusão exigem ADMIN. Em `/play`, USER informa seu próprio `usuarioId`; ADMIN pode informar outro usuário.
 - **OpenAPI:** JSON do catálogo em `/v3/api-docs/generos-e-musicas`, autenticação/histórico em `/v3/api-docs/seguranca-historico` e documentação geral em `/v3/api-docs`. A configuração OpenAPI base é compartilhada; cada grupo delimita suas rotas. A interface e a documentação são públicas; os endpoints da API mantêm a autorização existente.
-- **Validação:** `SwaggerIntegracaoTest` verifica as 12 operações, contratos, autenticação Bearer, abertura pública do Swagger e proteção da API. Execute `mvnw.cmd test` dentro da pasta `Splitfy`.
+- **Validação:** `SwaggerIntegracaoTest` verifica as 21 operações do grupo, contratos, autenticação Bearer, abertura pública do Swagger e proteção da API. A suíte completa passou com 201 testes; o recorte de catálogo inteligente e Swagger passou com 25 testes em PostgreSQL 18.3 descartável. Veja as condições e limites em [IA de gêneros e músicas](docs/ia-generos-musicas.md). Execute `mvnw.cmd test` dentro da pasta `Splitfy`.
 
 ### Karen — artista e álbum
 

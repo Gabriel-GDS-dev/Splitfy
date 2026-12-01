@@ -39,7 +39,7 @@ public class OpenAPIConfig {
     @Bean
     public GroupedOpenApi generoMusicaApi() {
         return GroupedOpenApi.builder().group("generos-e-musicas")
-                .pathsToMatch("/api/auth/login", "/api/generos", "/api/generos/**", "/api/musicas", "/api/musicas/**")
+                .pathsToMatch("/api/auth/login", "/api/generos", "/api/generos/**", "/api/musicas", "/api/musicas/**", "/api/importacoes", "/api/importacoes/**")
                 .addOpenApiCustomizer(api -> api.info(new Info()
                         .title("Splitfy - Gêneros e Músicas").version("v1")
                         .description("Para obter o token, execute POST /api/auth/login neste grupo. "
