@@ -25,6 +25,9 @@ public class Perfil {
     @Column(name = "foto_url", length = 2048)
     private String fotoUrl;
 
+    @Column(name = "permite_personalizacao", nullable = false)
+    private boolean permitePersonalizacao = false;
+
     @Column(name = "criado_em", nullable = false, insertable = false, updatable = false)
     private LocalDateTime criadoEm;
 
@@ -84,13 +87,13 @@ public class Perfil {
     public void setCriadoEm(LocalDateTime criadoEm) {
         this.criadoEm = criadoEm;
     }
-//    public Long getId() { return id; }
-//    public Usuario getUsuario() { return usuario; }
-//    public String getNomeExibicao() { return nomeExibicao; }
-//    public void setNomeExibicao(String nomeExibicao) { this.nomeExibicao = nomeExibicao; }
-//    public String getBio() { return bio; }
-//    public void setBio(String bio) { this.bio = bio; }
-//    public String getFotoUrl() { return fotoUrl; }
-//    public void setFotoUrl(String fotoUrl) { this.fotoUrl = fotoUrl; }
-//    public LocalDateTime getCriadoEm() { return criadoEm; }
+
+    public boolean isPermitePersonalizacao() {
+        return permitePersonalizacao;
+    }
+
+    public void setPermitePersonalizacao(boolean permitePersonalizacao) {
+        this.permitePersonalizacao = permitePersonalizacao;
+    }
+
 }

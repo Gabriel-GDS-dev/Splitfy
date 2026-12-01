@@ -32,6 +32,29 @@ public class PerfilService {
         return toResponse(perfil);
     }
 
+    @Transactional(readOnly = true)
+    public boolean buscarPreferenciaIa(Long usuarioId) {
+        validarUsuario(usuarioId);
+        Perfil perfil = perfilRepository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new UsuarioNotFoundException("Perfil nao encontrado."));
+        return perfil.isPermitePersonalizacao();
+    }
+
+    @Transactional
+    public boolean atualizarPreferenciaIa(Long usuarioId, Boolean permitirPersonalizacao) {
+        validarUsuario(usuarioId);
+        if (permitirPersonalizacao == null) {
+            throw new UsuarioValidationException("Dados invalidos.",
+                    Map.of("permitirPersonalizacao", "Informe true ou false."));
+        }
+
+        Perfil perfil = perfilRepository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new UsuarioNotFoundException("Perfil nao encontrado."));
+        perfil.setPermitePersonalizacao(permitirPersonalizacao);
+        perfilRepository.save(perfil);
+        return perfil.isPermitePersonalizacao();
+    }
+
     @Transactional
     public PerfilResponse criar(Long usuarioId, PerfilRequest request) {
         Usuario usuario = validarUsuario(usuarioId);
