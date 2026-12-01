@@ -31,8 +31,10 @@ class CatalogoInteligenteIntegracaoTest {
     @Autowired GeneroInteligenteService genero;
     @Autowired BuscaInteligenteService busca;
     @Autowired MockMvc mvc;
+    @Autowired jakarta.persistence.EntityManager entityManager;
     @MockitoBean CatalogoExternoClient externo;
     @MockitoBean CatalogoIaClient ia;
+    @MockitoBean com.example.Splitfy.catalog.service.BuscaMusicalService buscaFontes;
     @BeforeEach void preparar() {
         jdbc.update("INSERT INTO usuario(id,nome,email,senha_hash,data_nascimento,role) VALUES (87651,'Teste IA','ia@teste.local','hash','2000-01-01','ADMIN')");
         when(ia.gerarJson(anyString(), anyString(), anyMap(), anyMap())).thenReturn(Optional.empty());
@@ -187,5 +189,58 @@ class CatalogoInteligenteIntegracaoTest {
         mvc.perform(post("/api/musicas/busca-inteligente").with(jwt().jwt(j -> j.subject("87651")))
                         .contentType("application/json").content("{\"consulta\":\"consulta para esgotar cota\"}"))
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.codigo").value("LIMITE_IA"));
+    }
+
+    private com.example.Splitfy.catalog.service.BuscaMusicalService.Resposta linksEncontrados() {
+        var youtube = new com.example.Splitfy.catalog.service.BuscaMusicalService.Resultado("YOUTUBE", "Faixa IA Official Audio", "Artista IA - Topic", "Album IA", "https://www.youtube.com/watch?v=abcdefghijk", null, 180);
+        var spotify = new com.example.Splitfy.catalog.service.BuscaMusicalService.Resultado("SPOTIFY", "Faixa IA", "Artista IA", "Album IA", "https://open.spotify.com/track/1234567890123456789012", null, 180);
+        return new com.example.Splitfy.catalog.service.BuscaMusicalService.Resposta(List.of(youtube, spotify), List.of(), true, true);
+    }
+    @Test void importacaoBuscaLinksPorPadraoESalvaYoutubeESpotify() {
+        when(buscaFontes.buscar("Artista IA Faixa IA")).thenReturn(linksEncontrados());
+        var pedido = new ImportacaoService.Pedido("ALBUM", "MUSICBRAINZ", ALBUM, List.of(ALBUM), null, false);
+        var job = importacao.iniciar(pedido, 87651);
+        var fim = importacao.continuar(job.id());
+        assertThat(fim.status()).isEqualTo("CONCLUIDA");
+        var row = jdbc.queryForMap("SELECT youtube_url,spotify_url FROM musica WHERE id=?", musica());
+        assertThat(row.get("youtube_url")).isEqualTo("https://www.youtube.com/watch?v=abcdefghijk");
+        assertThat(row.get("spotify_url")).isEqualTo("https://open.spotify.com/track/1234567890123456789012");
+        verify(buscaFontes).buscar("Artista IA Faixa IA");
+    }
+    @Test void reimportacaoRecuperaLinksDeFaixaExistenteSemDuplicar() {
+        importar(); long id = musica();
+        when(buscaFontes.buscar(anyString())).thenReturn(linksEncontrados());
+        var job = importacao.iniciar(new ImportacaoService.Pedido("ALBUM", "MUSICBRAINZ", ALBUM, List.of(ALBUM), true, false), 87651);
+        var fim = importacao.continuar(job.id());
+        assertThat(fim.faixasCriadas()).isZero(); assertThat(fim.faixasIgnoradas()).isEqualTo(1);
+        assertThat(musica()).isEqualTo(id);
+        assertThat(jdbc.queryForObject("SELECT youtube_url FROM musica WHERE id=?", String.class,id)).contains("abcdefghijk");
+        reset(buscaFontes);
+        var segundo = importacao.iniciar(new ImportacaoService.Pedido("ALBUM", "MUSICBRAINZ", ALBUM, List.of(ALBUM), true, false), 87651);
+        importacao.continuar(segundo.id()); verifyNoInteractions(buscaFontes);
+    }
+    @Test void semLinksImportacaoPreservaFaixaEInformaAviso() {
+        when(buscaFontes.buscar(anyString())).thenReturn(new com.example.Splitfy.catalog.service.BuscaMusicalService.Resposta(List.of(), List.of("YouTube sem cota"), false, true));
+        var job = importacao.iniciar(new ImportacaoService.Pedido("ALBUM", "MUSICBRAINZ", ALBUM, List.of(ALBUM), true, false), 87651);
+        var fim = importacao.continuar(job.id());
+        assertThat(fim.status()).isEqualTo("CONCLUIDA_COM_ERROS"); assertThat(fim.faixasCriadas()).isEqualTo(1);
+        assertThat(fim.erros()).extracting(e -> e.mensagem()).anyMatch(m -> m.contains("sem cota"));
+        assertThat(jdbc.queryForObject("SELECT youtube_url FROM musica WHERE id=?", String.class,musica())).isNull();
+    }
+    @Test void resolverFontesExigeAdminEReaproveitaLinksSalvos() throws Exception {
+        importar(); long id=musica();
+        when(buscaFontes.buscar(anyString())).thenReturn(linksEncontrados());
+        var user=jwt().jwt(j -> j.subject("87651")).authorities(new SimpleGrantedAuthority("ROLE_USER"));
+        var admin=jwt().jwt(j -> j.subject("87651")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        mvc.perform(post("/api/musicas/"+id+"/resolver-fontes")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/musicas/"+id+"/resolver-fontes").with(user)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/musicas/"+id+"/resolver-fontes").with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.musica.youtubeUrl").value("https://www.youtube.com/watch?v=abcdefghijk"));
+        // O serviço retorna os links já salvos, sem nova consulta externa.
+        entityManager.clear();
+        mvc.perform(post("/api/musicas/"+id+"/resolver-fontes").with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.musica.youtubeUrl").value("https://www.youtube.com/watch?v=abcdefghijk"));
+        verify(buscaFontes,times(1)).buscar(anyString());
+        mvc.perform(post("/api/musicas/999999999/resolver-fontes").with(admin)).andExpect(status().isNotFound());
     }
 }

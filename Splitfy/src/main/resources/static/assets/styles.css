@@ -1785,3 +1785,5 @@ dialog::backdrop {
 #player-seek:disabled { cursor:default; }
 #player-seek:disabled::-webkit-slider-thumb { background:var(--muted); }
 #player-seek:disabled::-moz-range-thumb { background:var(--muted); }
+.album-card .card-actions { flex-wrap:wrap; }
+.album-card [data-action="resolve-album"] { max-width:100%; white-space:normal; }

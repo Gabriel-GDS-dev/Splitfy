@@ -126,14 +126,14 @@
             const r = await post("/api/importacoes/previa", pedido); preview = { pedido, albuns: r.albuns };
             byId("preview-results").innerHTML = `<h3>Revise os álbuns e faixas</h3><form data-feature-form="import">
                 ${r.albuns.map(a => `<details open><summary><label><input type="checkbox" name="album" value="${esc(a.idExterno)}" checked> ${esc(a.titulo)} · ${esc(a.artista)} ${a.jaCadastrado ? "(álbum já cadastrado)" : ""}</label></summary><ol>${a.faixas.map(f => `<li>${esc(f.titulo)} ${f.jaCadastrada ? "· já cadastrada" : ""}</li>`).join("")}</ol></details>`).join("")}
-                <label class="feature-check"><input name="resolverFontes" type="checkbox"> Buscar links de reprodução (aumenta o tempo de importação)</label>
+                <p>Os links de reprodução do YouTube e Spotify serão buscados automaticamente. Faixas sem correspondência segura aparecem nos avisos da importação.</p>
                 <label class="feature-check"><input name="classificarGenero" type="checkbox"> Sugerir gênero das faixas</label><button class="primary-button">Criar importação selecionada</button></form>`;
             return ["preview-status", `${r.totais.faixasNovas} faixas novas na prévia. Os metadados não incluem áudio MP3.`];
         }
         if (name === "import") {
             if (!admin() || !preview) throw new Error("Consulte uma prévia como administrador.");
             const selected = data.getAll("album"); if (!selected.length) throw new Error("Selecione ao menos um álbum.");
-            const job = await post("/api/importacoes", { ...preview.pedido, albunsSelecionados: selected, resolverFontes: data.has("resolverFontes"), classificarGenero: data.has("classificarGenero") });
+            const job = await post("/api/importacoes", { ...preview.pedido, albunsSelecionados: selected, resolverFontes: true, classificarGenero: data.has("classificarGenero") });
             showImport(job); byId("preview-results").innerHTML = ""; preview = null;
             return ["import-status", "Importação criada. Processe um álbum por vez usando o botão abaixo."];
         }

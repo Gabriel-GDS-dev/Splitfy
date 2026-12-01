@@ -16,14 +16,14 @@ Todas as chamadas exigem JWT. Importações e classificação exigem ADMIN; busc
 | `POST /api/musicas/{id}/classificar-genero` | Recebe `{"aplicar":false}` para sugerir; `true` para aplicar. |
 | `POST /api/musicas/busca-inteligente` | Recebe `{"consulta":"rock do Radiohead","limite":20}`. |
 
-Para prévia e criação, use `tipo` (`ALBUM` ou `ARTISTA`), `fonte` (`MUSICBRAINZ`) e `idExterno` (UUID do release-group ou artista). Na criação, `albunsSelecionados` contém IDs de release-groups pertencentes ao artista. Para `ALBUM`, a lista pode ser omitida. `resolverFontes` e `classificarGenero` são opcionais e começam em `false`.
+Para prévia e criação, use `tipo` (`ALBUM` ou `ARTISTA`), `fonte` (`MUSICBRAINZ`) e `idExterno` (UUID do release-group ou artista). Na criação, `albunsSelecionados` contém IDs de release-groups pertencentes ao artista. Para `ALBUM`, a lista pode ser omitida. `resolverFontes` é ligado por padrão quando omitido; `classificarGenero` começa em `false`. A interface sempre solicita os links de reprodução. A API ainda aceita `resolverFontes=false` para importações deliberadamente limitadas a metadados.
 
 ```json
 {
   "tipo": "ALBUM",
   "fonte": "MUSICBRAINZ",
   "idExterno": "b1392450-e666-3926-a536-22c65f834433",
-  "resolverFontes": false,
+  "resolverFontes": true,
   "classificarGenero": true
 }
 ```
@@ -36,11 +36,11 @@ A migration nova é **V14**, pois V11 a V13 já existiam neste código. Ela acre
 
 Uma chamada de `continuar` executa uma transação por álbum, com savepoint por faixa: se uma inserção falhar no PostgreSQL, as faixas válidas continuam. Os erros ficam consultáveis. Uma falha completa do álbum desfaz esse álbum e registra seu erro em outra transação. O progresso pode terminar em `CONCLUIDA`, `CONCLUIDA_COM_ERROS`, `FALHOU` ou `CANCELADA`.
 
-O índice único usa fonte e **track MBID da edição**; recording MBID pode se repetir em álbuns diferentes. Reimportar a mesma edição ignora as faixas já presentes. A seleção prefere a edição oficial mais antiga disponível; se o catálogo externo mudar a edição escolhida, seus track MBIDs podem mudar e exigir revisão administrativa. A prévia recalcula o catálogo na execução; não é um snapshot imutável.
+O índice único usa fonte e **track MBID da edição**; recording MBID pode se repetir em álbuns diferentes. Reimportar a mesma edição reaproveita as faixas já presentes e tenta completar os links das que ainda não têm fonte, quando a busca de fontes está ligada. A seleção prefere a edição oficial mais antiga disponível; se o catálogo externo mudar a edição escolhida, seus track MBIDs podem mudar e exigir revisão administrativa. A prévia recalcula o catálogo na execução; não é um snapshot imutável.
 
 Um lock no banco serializa as importações para impedir duplicações entre requisições concorrentes e durante a resolução dos registros locais. Isso privilegia consistência neste projeto pequeno; não é uma fila distribuída de alto volume. O cancelamento aguarda a transação do álbum em execução e cancela apenas os pendentes.
 
-O cliente externo tem timeout, cache limitado e intervalo mínimo de 1,1 segundo entre chamadas por instância. A prévia aceita até 20 álbuns por chamada; para discografias maiores, consulte as prévias dos álbuns individualmente. A fila aceita até 100 álbuns. Enriquecimento de fontes e IA acrescenta chamadas externas: em ambientes com limite curto de execução, mantenha essas opções desligadas na importação e classifique depois.
+O cliente externo tem timeout, cache limitado e intervalo mínimo de 1,1 segundo entre chamadas por instância. A prévia aceita até 20 álbuns por chamada; para discografias maiores, consulte as prévias dos álbuns individualmente. A fila aceita até 100 álbuns. A busca de links acontece antes da transação do álbum, sem manter conexão ou lock do banco enquanto aguarda as APIs. Ela acrescenta chamadas externas por faixa; o processamento continua sendo de um álbum por requisição.
 
 ## Gênero e busca
 
@@ -48,7 +48,9 @@ As tags trazidas pelo MusicBrainz são persistidas junto à faixa. A classifica�
 
 A busca recebe da IA termos de título, nomes de gêneros existentes e nomes de artistas. O backend valida tipos, tamanhos e gêneros e monta SQL parametrizado. Termos de título são combinados com AND; gêneros e artistas aceitam alternativas. Não há filtro de humor no esquema: pedidos como “calmo” dependem dos metadados existentes. Se não houver interpretação válida, busca pelo título usando a consulta original. O cache de interpretação dura 10 minutos, é limitado a 200 entradas e não armazena resultados do banco.
 
-A resolução opcional de fontes reutiliza `BuscaMusicalService`. Entre os resultados do YouTube, compara título, duração, canal, indicação de áudio oficial e termos de cover/live/remix. Aceita a partir de 60 pontos; sem candidato seguro, preserva a faixa sem link. Não há download de áudio.
+A resolução automática de fontes reutiliza `BuscaMusicalService` com as credenciais do servidor (`YOUTUBE_API_KEY` e/ou `SPOTIFY_CLIENT_ID` + `SPOTIFY_CLIENT_SECRET`). Entre os resultados do YouTube, compara título, duração, canal, indicação de áudio oficial e termos de cover/live/remix. No Spotify exige título normalizado igual, artista compatível e duração próxima. Salva os links de ambas as fontes quando disponíveis, validando seus formatos e preservando links já cadastrados. Sem candidato seguro ou diante de falha/cota do provedor, mantém a faixa e registra avisos na importação. Não há download de áudio nem geração de URLs por IA.
+
+Para recuperar faixas antigas, ADMIN pode usar **Buscar links do álbum** na tela Álbuns; a interface processa uma faixa por chamada. Ao tentar tocar uma faixa sem fonte como ADMIN, o player também chama `POST /api/musicas/{id}/resolver-fontes`, salva os links encontrados e inicia a reprodução. Esse endpoint é restrito a ADMIN. USER utiliza as fontes já persistidas. Nenhuma migration nova é necessária.
 
 ## Configuração da IA
 

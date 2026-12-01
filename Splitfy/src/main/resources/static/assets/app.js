@@ -574,7 +574,7 @@
                     <strong>${escapeHtml(album.titulo)}</strong>
                     <span>${escapeHtml(album.artistaNome || artistById(album.artistaId)?.nome || "Artista não informado")}</span>
                     <span>${album.anoLancamento || "Ano não informado"} · ${tracks} ${tracks === 1 ? "faixa" : "faixas"}</span>
-                    <div class="card-actions">${actionButton("pencil", "Editar álbum", "edit-album", album.id)}${actionButton("trash-2", "Excluir álbum", "delete-album", album.id)}</div>
+                    <div class="card-actions">${actionButton("pencil", "Editar álbum", "edit-album", album.id)}${actionButton("trash-2", "Excluir álbum", "delete-album", album.id)}${window.splitfyAuth.getSession()?.role === "ADMIN" ? `<button class="secondary-button" type="button" data-action="resolve-album" data-id="${album.id}">Buscar links do álbum</button>` : ""}</div>
                 </div>
             </article>`;
     }
@@ -1123,9 +1123,33 @@
     }
 
     async function playSong(id, source = null, continuing = false, automatic = false) {
-        const song = songById(id);
+        let song = songById(id);
         if (!song) return showToast("Música não encontrada.");
         if (!userById(state.activeUserId)?.ativo) return showToast("Selecione um usuário ativo antes de reproduzir.");
+        if (!availableSources(song).length && window.splitfyAuth.getSession()?.role === "ADMIN") {
+            clearAudio();
+            const resolvingVersion = playbackRequest;
+            state.currentSongId = song.id;
+            state.progressSeconds = 0;
+            renderPlayer();
+            const resolvingStatus = document.querySelector("#provider-status");
+            document.querySelector("#provider-panel").hidden = false;
+            document.querySelector("#provider-title").textContent = song.titulo;
+            document.querySelector("#provider-source").innerHTML = "";
+            document.querySelector("#provider-fallback").disabled = true;
+            resolvingStatus.textContent = "Buscando links de reprodução para esta faixa…";
+            try {
+                const result = await request(`/api/musicas/${song.id}/resolver-fontes`, { method: "POST" });
+                if (resolvingVersion !== playbackRequest) return;
+                song = result.musica;
+                const index = state.songs.findIndex(item => item.id === song.id);
+                if (index >= 0) state.songs[index] = song;
+                if (!availableSources(song).length) {
+                    resolvingStatus.textContent = result.avisos.join(" ") || "Nenhuma fonte compatível encontrada. Tente novamente mais tarde.";
+                    return;
+                }
+            } catch (error) { if (resolvingVersion === playbackRequest) resolvingStatus.textContent = error.message; return; }
+        }
         if (!continuing) failedSources = new Set();
         playbackSources = availableSources(song);
         const chosen = source || playbackSources.find((entry) => !failedSources.has(entry));
@@ -1223,6 +1247,27 @@
     async function handleAction(action, id) {
         const numericId = Number(id);
         if (action === "play-song") return playSong(numericId);
+        if (action === "resolve-album") {
+            if (window.splitfyAuth.getSession()?.role !== "ADMIN") return;
+            const buttons = [...document.querySelectorAll(`[data-action="resolve-album"][data-id="${numericId}"]`)];
+            buttons.forEach(button => { button.disabled = true; });
+            let resolved = 0;
+            const tracks = state.songs.filter(song => song.albumId === numericId && !availableSources(song).length);
+            const warnings = [];
+            try {
+                for (const [index, track] of tracks.entries()) {
+                    showToast(`Buscando links: ${index + 1}/${tracks.length} · ${track.titulo}`);
+                    const result = await request(`/api/musicas/${track.id}/resolver-fontes`, { method: "POST" });
+                    const position = state.songs.findIndex(song => song.id === track.id);
+                    if (position >= 0) state.songs[position] = result.musica;
+                    if (availableSources(result.musica).length) resolved++;
+                    else warnings.push(...result.avisos);
+                }
+                renderAll();
+                showToast(tracks.length ? `${resolved}/${tracks.length} faixas receberam links. ${warnings[0] || ""}` : "As faixas deste álbum já têm fontes de reprodução.");
+            } finally { buttons.forEach(button => { button.disabled = false; }); }
+            return;
+        }
         if (action === "review-song") return openEditor("avaliacao", state.reviews.find((review) => review.musicaId === numericId) || null, { songId: numericId });
         if (action === "add-song") {
             const preferred = state.playlists.find((playlist) => playlist.usuarioId === state.activeUserId) || state.playlists[0];

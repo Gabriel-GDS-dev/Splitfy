@@ -50,7 +50,7 @@ class SwaggerIntegracaoTest {
             assertThat(doc.path("paths").propertyNames()).containsExactlyInAnyOrder(
                     "/api/generos", "/api/generos/{id}", "/api/generos/{id}/musicas",
                     "/api/musicas", "/api/musicas/{id}", "/api/musicas/{id}/audio", "/api/musicas/{id}/play", "/api/auth/login",
-                    "/api/musicas/{id}/classificar-genero", "/api/musicas/busca-inteligente",
+                    "/api/musicas/{id}/resolver-fontes", "/api/musicas/{id}/classificar-genero", "/api/musicas/busca-inteligente",
                     "/api/importacoes", "/api/importacoes/previa", "/api/importacoes/{id}", "/api/importacoes/{id}/continuar");
             assertThat(doc.at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
             JsonNode paths = doc.path("paths");
@@ -68,7 +68,7 @@ class SwaggerIntegracaoTest {
                     operacoes++;
                 }
             }
-            assertThat(operacoes).isEqualTo(21);
+            assertThat(operacoes).isEqualTo(22);
             JsonNode criar = paths.path("/api/musicas").path("post");
             assertThat(criar.at("/requestBody/required").asBoolean()).isTrue();
             assertThat(criar.at("/requestBody/content/application~1json/schema/$ref").asText())

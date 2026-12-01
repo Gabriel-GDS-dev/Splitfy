@@ -1,6 +1,5 @@
 package com.example.Splitfy.catalog.ia;
 
-import com.example.Splitfy.catalog.service.BuscaMusicalService;
 import org.springframework.jdbc.core.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,9 +23,9 @@ public class ImportacaoService {
     private final CatalogoExternoClient externo;
     private final CatalogoImportResolver resolver;
     private final GeneroInteligenteService genero;
-    private final BuscaMusicalService fontes;
+    private final FonteReproducaoService fontes;
     public ImportacaoService(JdbcTemplate jdbc, PlatformTransactionManager manager, CatalogoExternoClient externo,
-                             CatalogoImportResolver resolver, GeneroInteligenteService genero, BuscaMusicalService fontes) {
+                             CatalogoImportResolver resolver, GeneroInteligenteService genero, FonteReproducaoService fontes) {
         this.jdbc = jdbc; this.tx = new TransactionTemplate(manager); this.externo = externo;
         this.resolver = resolver; this.genero = genero; this.fontes = fontes;
     }
@@ -62,7 +61,7 @@ public class ImportacaoService {
             throw new CatalogoIaException(400, "DADOS_INVALIDOS", "Album selecionado nao pertence ao artista informado.");
         return tx.execute(s -> {
             long id = JdbcIds.inserir(jdbc, "INSERT INTO importacao(tipo,fonte,id_externo,total_albuns,resolver_fontes,classificar_genero,criado_por) VALUES (?,?,?,?,?,?,?)",
-                    pedido.tipo(), pedido.fonte(), TextoCatalogo.mbid(pedido.idExterno()), ids.size(), Boolean.TRUE.equals(pedido.resolverFontes()), Boolean.TRUE.equals(pedido.classificarGenero()), usuarioId);
+                    pedido.tipo(), pedido.fonte(), TextoCatalogo.mbid(pedido.idExterno()), ids.size(), !Boolean.FALSE.equals(pedido.resolverFontes()), Boolean.TRUE.equals(pedido.classificarGenero()), usuarioId);
             ids.forEach(a -> jdbc.update("INSERT INTO importacao_item(importacao_id,id_externo_album) VALUES (?,?)", id, a));
             return buscar(id);
         });
@@ -76,6 +75,18 @@ public class ImportacaoService {
         CatalogoExternoClient.AlbumExterno album;
         try { album = externo.obterAlbumComFaixas(albumId); }
         catch (CatalogoIaException e) { return falharItem(id, albumId, e.getMessage()); }
+        if (!albumId.equals(album.idExterno()) || album.titulo() == null || album.titulo().isBlank()
+                || album.titulo().length() > 200 || album.artista() == null || album.artista().isBlank() || album.artista().length() > 150
+                || album.faixas() == null) return falharItem(id, albumId, "Metadados do album invalidos.");
+        var configuracao = jdbc.queryForMap("SELECT resolver_fontes FROM importacao WHERE id=?", id);
+        Map<String, FonteReproducaoService.Links> links = new HashMap<>();
+        if (Boolean.TRUE.equals(configuracao.get("resolver_fontes"))) {
+            for (var faixa : album.faixas()) {
+                if (validarFaixa(faixa) != null) continue;
+                boolean jaTemFonte = jdbc.queryForObject("SELECT COUNT(*) FROM musica WHERE fonte_externa='MUSICBRAINZ' AND id_externo=? AND (NULLIF(youtube_url,'') IS NOT NULL OR NULLIF(spotify_url,'') IS NOT NULL)", Integer.class, faixa.idExterno()) > 0;
+                if (!jaTemFonte) links.put(faixa.idExterno(), fontes.buscar(faixa.titulo(), album.artista(), Math.max(1, (faixa.duracaoMs() + 500) / 1000)));
+            }
+        }
         try {
             return tx.execute(s -> {
                 lock();
@@ -89,7 +100,15 @@ public class ImportacaoService {
                 long padrao = genero.padrao().getId();
                 int criadas = 0, ignoradas = 0;
                 for (var faixa : album.faixas()) {
-                    if (existeFaixa(faixa.idExterno())) { ignoradas++; continue; }
+                    if (existeFaixa(faixa.idExterno())) {
+                        var link = links.get(faixa.idExterno());
+                        if (link != null) {
+                            long existente = jdbc.queryForObject("SELECT id FROM musica WHERE fonte_externa='MUSICBRAINZ' AND id_externo=?", Long.class, faixa.idExterno());
+                            fontes.salvar(existente, link);
+                            link.avisos().forEach(aviso -> erro(id, faixa.titulo(), aviso));
+                        }
+                        ignoradas++; continue;
+                    }
                     String problema = validarFaixa(faixa);
                     if (problema != null) { erro(id, faixa.titulo(), problema); continue; }
                     // Savepoint por faixa evita que uma falha de SQL aborte a transacao do album no PostgreSQL.
@@ -107,11 +126,10 @@ public class ImportacaoService {
                                     jdbc.update("UPDATE musica SET genero_id=? WHERE id=?", sugestao.sugestao().id(), musicaId);
                                 } catch (CatalogoIaException e) { erro(id, faixa.titulo(), "Genero mantido sem classificacao: " + e.getMessage()); }
                             }
-                            if (Boolean.TRUE.equals(config.get("resolver_fontes"))) {
-                                var resposta = fontes.buscar(album.artista() + " " + faixa.titulo());
-                                var fonte = PontuacaoFonteMusical.escolher(faixa.titulo(), album.artista(), Math.max(1, (faixa.duracaoMs() + 500) / 1000), resposta.resultados());
-                                if (fonte.isPresent()) jdbc.update("UPDATE musica SET youtube_url=? WHERE id=?", fonte.get().url(), musicaId);
-                                if (!resposta.avisos().isEmpty()) erro(id, faixa.titulo(), "Fonte de reproducao indisponivel; complete o link manualmente.");
+                            var link = links.get(faixa.idExterno());
+                            if (link != null) {
+                                fontes.salvar(musicaId, link);
+                                link.avisos().forEach(aviso -> erro(id, faixa.titulo(), aviso));
                             }
                             connection.releaseSavepoint(savepoint);
                             return true;

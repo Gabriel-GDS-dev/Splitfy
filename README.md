@@ -161,3 +161,14 @@ resultado e capturas em `.codex-validation/`, fora do Git.
 Após despausar a Vercel, confirme que o deployment usa o commit mais recente da
 main e aguarde a inicialização e as migrations antes de testar. Esta integração
 não despausou o projeto nem realizou publicação manual.
+
+### Links automáticos na importação de álbuns
+
+A importação pela tela **Gerenciar catálogo** busca links de reprodução no YouTube
+e Spotify automaticamente, usando as integrações configuradas no servidor. Só
+salva resultados compatíveis com os metadados; fontes indisponíveis ou sem
+correspondência aparecem nos avisos da importação. Links existentes são preservados.
+Para álbuns importados antes dessa correção, ADMIN pode clicar **Buscar links do
+álbum** na tela Álbuns, ou tentar reproduzir uma faixa sem fonte para buscar e salvar
+o link automaticamente. Reimportar a mesma edição também completa fontes ausentes
+sem duplicar músicas. Veja os contratos em [IA de gêneros e músicas](docs/ia-generos-musicas.md).

@@ -266,3 +266,20 @@ test('YouTube permite seek tocando e pausado sem retomar uma faixa pausada', asy
     assert.deepEqual(calls, [[60, true]]);
     assert.equal(h.player.seek(-1), false); assert.equal(h.player.seek(NaN), false);
 });
+for (const delayed of [false, true]) test(`faixa importada busca link automaticamente e ${delayed ? 'ignora resposta apos troca' : 'inicia o player com o link salvo'}`, async () => {
+    const h=nodes(), calls=[];
+    const songs=[{id:1,titulo:'Importada'},{id:2,titulo:'Outra',audioDisponivel:true}];
+    let resolveLookup;
+    const pending=new Promise(resolve=>resolveLookup=resolve);
+    const context={document:h.document,state:{activeUserId:1,songs},failedSources:new Set(),playbackRequest:0,
+        window:{splitfyAuth:{getSession:()=>({token:'teste',role:'ADMIN'})},splitfyProviders:{play:async (...args)=>calls.push(args)}},
+        songById:id=>songs.find(s=>s.id===id),userById:()=>({ativo:true}),availableSources:s=>s.youtubeUrl?['YOUTUBE']:s.audioDisponivel?['MP3']:[],
+        renderPlayer(){},showToast(){},clearAudio(){context.playbackRequest++},registerPlayback(){},request:async ()=>pending,
+        URL:{createObjectURL:()=> 'blob:teste'},fetch:async()=>({ok:true,status:200,blob:async()=>({})}),audio:{play:async()=>{}}};
+    vm.createContext(context);vm.runInContext(app.slice(app.indexOf('    async function playSong('),app.indexOf('    function adjacentSong(')),context);
+    const play=context.playSong(1);
+    if(delayed)await context.playSong(2);
+    resolveLookup({musica:{...songs[0],youtubeUrl:'https://www.youtube.com/watch?v=abcdefghijk'},avisos:[]});await play;
+    if(delayed){assert.equal(context.state.currentSongId,2);assert.equal(calls.length,0);}
+    else{assert.equal(calls[0][0],'YOUTUBE');assert.equal(calls[0][1],'https://www.youtube.com/watch?v=abcdefghijk');assert.equal(context.state.songs[0].youtubeUrl,calls[0][1]);}
+});
