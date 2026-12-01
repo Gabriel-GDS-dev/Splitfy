@@ -1,0 +1,13 @@
+@baseUrl = http://localhost:8080
+@token = COLE_SOMENTE_O_TOKEN_JWT
+@musicaId = 1
+@importacaoId = 1
+@albumExternoId = b1392450-e666-3926-a536-22c65f834433
+
+### USER ou ADMIN. Sem IA configurada, busca pelo titulo.
+POST {{baseUrl}}/api/musicas/busca-inteligente
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"consulta": "rock do Radiohead", "limite": 20}
+

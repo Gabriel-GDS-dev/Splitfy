@@ -44,6 +44,13 @@
         const host = document.createElement("div");
         document.querySelector("#provider-embed").appendChild(host);
         const valid = () => version === generation;
+        let started = false, ended = false;
+        const finish = () => {
+            if (!valid() || !started || ended) return;
+            ended = true;
+            playing = false;
+            callbacks.onEnded?.();
+        };
         if (source === "SPOTIFY") {
             const id = new URL(url).pathname.split("/").pop();
             await new Promise((resolve, reject) => {
@@ -57,12 +64,18 @@
                         else embed.destroy();
                         resolve();
                     });
-                    embed.addListener("playback_started", () => { if (valid()) callbacks.onStarted(); });
+                    embed.addListener("playback_started", () => {
+                        if (!valid()) return;
+                        started = true;
+                        callbacks.onStarted();
+                    });
                     embed.addListener("playback_update", (event) => {
                         if (!valid()) return;
                         playing = !event.data.isPaused && (event.data.duration <= 0 || event.data.position < event.data.duration);
+                        if (playing && event.data.position > 0) started = true;
                         callbacks.onState(playing);
                         callbacks.onProgress(event.data.position / 1000, event.data.duration / 1000);
+                        if (!event.data.isBuffering && event.data.duration > 0 && event.data.position >= event.data.duration) finish();
                     });
                 });
             });
@@ -85,7 +98,8 @@
                             if (!valid()) return;
                             playing = event.data === 1;
                             callbacks.onState(playing);
-                            if (playing) callbacks.onStarted();
+                            if (playing) { started = true; callbacks.onStarted(); }
+                            if (event.data === 0) finish();
                         },
                         onError: () => {
                             clearTimeout(timeout);

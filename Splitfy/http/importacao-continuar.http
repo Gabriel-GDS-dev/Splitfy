@@ -1,0 +1,10 @@
+@baseUrl = http://localhost:8080
+@token = COLE_SOMENTE_O_TOKEN_JWT
+@musicaId = 1
+@importacaoId = 1
+@albumExternoId = b1392450-e666-3926-a536-22c65f834433
+
+### ADMIN: processa um album pendente; repita ate terminar.
+POST {{baseUrl}}/api/importacoes/{{importacaoId}}/continuar
+Authorization: Bearer {{token}}
+
