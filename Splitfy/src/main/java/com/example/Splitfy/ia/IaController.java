@@ -37,7 +37,7 @@ public class IaController {
             content = @Content(schema = @Schema(implementation = IaStatus.class),
                     examples = @ExampleObject(value = "{\"habilitado\":false,\"recursos\":[]}")))
     public IaStatus status() {
-        return new IaStatus(properties.disponivel(), properties.disponivel() ? List.of("base") : List.of());
+        return new IaStatus(properties.disponivel(), properties.disponivel() ? List.of("base", "playlist", "moderacao") : List.of());
     }
 
     @GetMapping("/admin/ia/uso")

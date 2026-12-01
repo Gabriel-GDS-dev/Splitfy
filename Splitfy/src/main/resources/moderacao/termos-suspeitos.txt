@@ -1,0 +1,10 @@
+# Termos que deixam o texto "suspeito": com IA ligada, a IA decide; sem IA, o texto fica EM_REVISAO.
+# Um termo ou expressão por linha, sem acento e em minúsculas. Linhas com # são ignoradas.
+porra
+caralho
+puta
+merda
+buceta
+piroca
+cacete
+pau no cu

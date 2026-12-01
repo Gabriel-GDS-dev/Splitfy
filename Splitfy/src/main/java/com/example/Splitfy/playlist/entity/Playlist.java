@@ -32,6 +32,12 @@ public class Playlist {
     @Column(name = "criado_em", insertable = false, updatable = false)
     private LocalDateTime criadoEm;
 
+    @Column(name = "gerada_por_ia", nullable = false)
+    private boolean geradaPorIa = false;
+
+    @Column(name = "moderacao_status", nullable = false, length = 12)
+    private String moderacaoStatus = "APROVADA";
+
     protected Playlist() {
     }
 
@@ -76,5 +82,21 @@ public class Playlist {
 
     public LocalDateTime getCriadoEm() {
         return criadoEm;
+    }
+
+    public boolean isGeradaPorIa() {
+        return geradaPorIa;
+    }
+
+    public void setGeradaPorIa(boolean geradaPorIa) {
+        this.geradaPorIa = geradaPorIa;
+    }
+
+    public String getModeracaoStatus() {
+        return moderacaoStatus;
+    }
+
+    public void setModeracaoStatus(String moderacaoStatus) {
+        this.moderacaoStatus = moderacaoStatus;
     }
 }

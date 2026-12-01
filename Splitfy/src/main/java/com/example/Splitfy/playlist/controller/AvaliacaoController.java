@@ -4,6 +4,7 @@ import com.example.Splitfy.playlist.dto.AvaliacaoRequest;
 import com.example.Splitfy.playlist.dto.AvaliacaoResponse;
 import com.example.Splitfy.playlist.service.AvaliacaoService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,11 +30,13 @@ public class AvaliacaoController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN') or #p0?.usuarioId()?.toString() == authentication.name")
     public ResponseEntity<AvaliacaoResponse> criar(@RequestBody AvaliacaoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(avaliacaoService.criar(request));
     }
 
     @GetMapping("/{usuarioId}/{musicaId}")
+    @PreAuthorize("hasRole('ADMIN') or #p0?.toString() == authentication.name")
     public AvaliacaoResponse buscar(@PathVariable Long usuarioId, @PathVariable Long musicaId) {
         return avaliacaoService.buscar(usuarioId, musicaId);
     }
@@ -45,6 +48,7 @@ public class AvaliacaoController {
     }
 
     @PutMapping("/{usuarioId}/{musicaId}")
+    @PreAuthorize("hasRole('ADMIN') or #p0?.toString() == authentication.name")
     public AvaliacaoResponse atualizar(
             @PathVariable Long usuarioId,
             @PathVariable Long musicaId,
@@ -53,6 +57,7 @@ public class AvaliacaoController {
     }
 
     @DeleteMapping("/{usuarioId}/{musicaId}")
+    @PreAuthorize("hasRole('ADMIN') or #p0?.toString() == authentication.name")
     public ResponseEntity<Void> excluir(@PathVariable Long usuarioId, @PathVariable Long musicaId) {
         avaliacaoService.excluir(usuarioId, musicaId);
         return ResponseEntity.noContent().build();
