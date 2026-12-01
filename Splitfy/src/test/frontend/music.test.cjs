@@ -210,3 +210,59 @@ test("YouTube avanca apenas no estado encerrado e ignora eventos depois de parar
     h.player.stop(); events.onStateChange({ data: 0 });
     assert.equal(ended, 1);
 });
+for (const paused of [true, false]) test(`MP3: alterar tempo preserva estado ${paused ? 'pausado' : 'tocando'} e limita a duracao`, () => {
+    const h = nodes();
+    h.node('#player-seek').setAttribute = () => {};
+    const context = { state: { currentSongId: 1, playbackDuration: 180, progressSeconds: 0 }, activeSource: 'MP3',
+        audio: { currentTime: 0, paused }, elements: { playerSeek: h.node('#player-seek'), playerProgress: h.node('#player-progress') },
+        formatDuration: String, showToast: message => { throw Error(message); } };
+    vm.createContext(context);
+    vm.runInContext(app.slice(app.indexOf('    function updateProgress('), app.indexOf('    function renderPlayer(')), context);
+    context.seekPlayback(90); assert.equal(context.audio.currentTime, 90); assert.equal(context.audio.paused, paused);
+    assert.equal(context.elements.playerSeek.value, '90'); assert.equal(context.elements.playerProgress.style.width, '50%');
+    context.seekPlayback(999); assert.equal(context.audio.currentTime, 180);
+    context.seekPlayback(-5); assert.equal(context.audio.currentTime, 0);
+    context.seekPlayback(NaN); assert.equal(context.audio.currentTime, 0);
+    context.state.playbackDuration = 0; context.seekPlayback(20); assert.equal(context.audio.currentTime, 0);
+    context.updateProgress(); assert.equal(context.elements.playerSeek.disabled, true);
+});
+
+test('barra preserva a previa enquanto o usuario arrasta e encaminha seek ao provedor', () => {
+    const h = nodes(); h.node('#player-seek').setAttribute = () => {};
+    h.node('#player-seek').value = '75';
+    const calls = [];
+    const context = { state: { currentSongId: 1, playbackDuration: 180, progressSeconds: 20, seeking: true }, activeSource: 'YOUTUBE',
+        elements: { playerSeek: h.node('#player-seek'), playerProgress: h.node('#player-progress') }, formatDuration: String,
+        window: { splitfyProviders: { seek: value => { calls.push(value); return true; } } }, showToast() {} };
+    vm.createContext(context);
+    vm.runInContext(app.slice(app.indexOf('    function updateProgress('), app.indexOf('    function renderPlayer(')), context);
+    context.updateProgress(); assert.equal(context.elements.playerSeek.value, '75');
+    context.seekPlayback(75); assert.deepEqual(calls, [75]); assert.equal(context.state.progressSeconds, 75);
+    context.window.splitfyProviders.seek = () => false;
+    context.seekPlayback(120); assert.equal(context.state.progressSeconds, 75);
+});
+
+test('Spotify encaminha seek em segundos sem iniciar reproducao e ignora controlador removido', async () => {
+    const h = providers(); const calls = [];
+    assert.equal(h.player.seek(20), false);
+    const pending = h.player.play('SPOTIFY', 'https://open.spotify.com/track/faixa', { onStarted() {}, onState() {}, onProgress() {} });
+    h.context.window.onSpotifyIframeApiReady(h.api); await new Promise(resolve => setImmediate(resolve));
+    h.callbacks[0](); h.embeds[0].seek = value => calls.push(value); h.embeds[0].listeners.ready(); await pending;
+    const plays = h.embeds[0].plays;
+    assert.equal(h.player.seek(42.9), true); assert.deepEqual(calls, [42]); assert.equal(h.embeds[0].plays, plays);
+    h.player.stop(); assert.equal(h.player.seek(50), false);
+});
+
+test('YouTube permite seek tocando e pausado sem retomar uma faixa pausada', async () => {
+    const h = providers(); const calls = []; let events;
+    const controller = { destroy() {}, seekTo: (...args) => calls.push(args), pauseVideo: () => calls.push('pause') };
+    h.context.window.YT = { Player: function(host, options) { events = options.events; return controller; } };
+    const pending = h.player.play('YOUTUBE', 'https://www.youtube.com/watch?v=abcdefghijk', { onStarted() {}, onState() {}, onProgress() {} });
+    h.context.window.onYouTubeIframeAPIReady(); await new Promise(resolve => setImmediate(resolve));
+    events.onReady({ target: { setVolume() {}, playVideo() {} } }); await pending;
+    events.onStateChange({ data: 2 }); h.player.seek(30);
+    assert.deepEqual(calls, [[30, true], 'pause']); calls.length = 0;
+    events.onStateChange({ data: 1 }); h.player.seek(60);
+    assert.deepEqual(calls, [[60, true]]);
+    assert.equal(h.player.seek(-1), false); assert.equal(h.player.seek(NaN), false);
+});

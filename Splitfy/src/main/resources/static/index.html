@@ -227,7 +227,7 @@
             <button class="player-button player-main" id="player-toggle" type="button" title="Reproduzir" disabled><i data-lucide="play"></i></button>
             <button class="player-button" id="player-next" type="button" title="Próxima faixa" disabled><i data-lucide="skip-forward"></i></button>
         </div>
-        <div class="player-progress"><span id="player-progress"></span></div>
+        <div class="player-progress"><span id="player-progress"></span><input id="player-seek" type="range" min="0" max="0" step="1" value="0" aria-label="Tempo da música" aria-valuetext="Nenhuma música carregada" disabled></div>
         <div class="player-volume"><i data-lucide="volume-2"></i><input type="range" min="0" max="100" value="70" aria-label="Volume"></div>
     </section>
 </div>

@@ -128,6 +128,16 @@
             else if (playing) controller.pauseVideo();
             else controller.playVideo();
         },
+        seek(seconds) {
+            if (!controller || !Number.isFinite(seconds) || seconds < 0) return false;
+            if (provider === "SPOTIFY" && typeof controller.seek === "function") controller.seek(Math.floor(seconds));
+            else if (provider === "YOUTUBE" && typeof controller.seekTo === "function") {
+                const paused = !playing;
+                controller.seekTo(seconds, true);
+                if (paused) controller.pauseVideo();
+            } else return false;
+            return true;
+        },
         volume(value) { if (provider === "YOUTUBE") controller?.setVolume?.(value); }
     };
 })();

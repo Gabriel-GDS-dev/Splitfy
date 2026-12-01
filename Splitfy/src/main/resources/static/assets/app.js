@@ -27,6 +27,8 @@
         currentSongId: null,
         isPlaying: false,
         progressSeconds: 0,
+        playbackDuration: 0,
+        seeking: false,
         editor: null,
         confirmAction: null
     };
@@ -69,6 +71,7 @@
         playerPrevious: document.querySelector("#player-previous"),
         playerNext: document.querySelector("#player-next"),
         playerProgress: document.querySelector("#player-progress"),
+        playerSeek: document.querySelector("#player-seek"),
         editorDialog: document.querySelector("#editor-dialog"),
         editorForm: document.querySelector("#editor-form"),
         dialogEyebrow: document.querySelector("#dialog-eyebrow"),
@@ -105,6 +108,8 @@
         audio.onended = null;
         audio.pause();
         state.isPlaying = false;
+        state.playbackDuration = 0;
+        state.seeking = false;
         audio.removeAttribute("src");
         audio.load();
         if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -464,6 +469,34 @@
         renderPlayer();
     }
 
+    function updateProgress() {
+        const duration = Number.isFinite(state.playbackDuration) ? Math.max(0, state.playbackDuration) : 0;
+        const enabled = Boolean(state.currentSongId && activeSource && duration > 0);
+        elements.playerSeek.disabled = !enabled;
+        elements.playerSeek.max = String(duration);
+        if (state.seeking) return;
+        const position = enabled ? Math.max(0, Math.min(duration, state.progressSeconds || 0)) : 0;
+        elements.playerSeek.value = String(position);
+        elements.playerProgress.style.width = duration > 0 ? `${position / duration * 100}%` : "0%";
+        const label = enabled ? `${formatDuration(Math.floor(position))} de ${formatDuration(Math.floor(duration))}` : "Aguardando uma música carregada";
+        elements.playerSeek.setAttribute("aria-valuetext", label);
+        elements.playerSeek.title = label;
+    }
+
+    function seekPlayback(value) {
+        state.seeking = false;
+        if (!state.currentSongId || !activeSource || !Number.isFinite(state.playbackDuration) || state.playbackDuration <= 0) return;
+        const requested = Number(value);
+        if (!Number.isFinite(requested)) return;
+        const position = Math.max(0, Math.min(state.playbackDuration, requested));
+        try {
+            if (activeSource === "MP3") audio.currentTime = position;
+            else if (!window.splitfyProviders.seek(position)) throw new Error("A fonte ainda não permite mudar o tempo. Aguarde o carregamento ou use o player oficial.");
+            state.progressSeconds = position;
+        } catch (error) { showToast(error.message); }
+        updateProgress();
+    }
+
     function renderPlayer() {
         const song = songById(state.currentSongId);
         const hasSongs = state.songs.length > 0;
@@ -474,7 +507,7 @@
         if (!song) {
             elements.playerTrack.innerHTML = `<div class="player-cover cover-art art-0"></div><div><strong>Nenhuma música tocando</strong><span>Escolha uma faixa</span></div>`;
             elements.playerToggle.innerHTML = `<i data-lucide="play"></i>`;
-            elements.playerProgress.style.width = "0";
+            updateProgress();
             elements.nowPlayingCard.className = "now-playing-card empty-slot";
             elements.nowPlayingCard.innerHTML = `<div><i data-lucide="headphones"></i><strong>O player está livre</strong><span>Escolha uma faixa para começar.</span></div>`;
             refreshIcons();
@@ -485,8 +518,7 @@
         elements.playerTrack.innerHTML = `<div class="player-cover cover-art ${art}">${albumImage(song.albumId, song.titulo)}</div><div><strong>${escapeHtml(song.titulo)}</strong><span>${escapeHtml(songSubtitle(song))}</span></div>`;
         elements.playerToggle.innerHTML = `<i data-lucide="${state.isPlaying ? "pause" : "play"}"></i>`;
         elements.playerToggle.title = state.isPlaying ? "Pausar" : "Reproduzir";
-        const progress = song.duracaoSegundos ? Math.min(100, (state.progressSeconds / song.duracaoSegundos) * 100) : 0;
-        elements.playerProgress.style.width = `${progress}%`;
+        updateProgress();
         elements.nowPlayingCard.className = "now-playing-card";
         elements.nowPlayingCard.innerHTML = `
             <div class="now-cover cover-art ${art}">${albumImage(song.albumId, song.titulo)}</div>
@@ -1152,7 +1184,8 @@
                     onProgress: (position, duration) => {
                         if (version !== playbackRequest) return;
                         state.progressSeconds = position;
-                        elements.playerProgress.style.width = `${duration > 0 ? Math.min(100, position / duration * 100) : 0}%`;
+                        state.playbackDuration = duration;
+                        updateProgress();
                     },
                     onError: fallback,
                     onEnded: finished
@@ -1383,10 +1416,26 @@
             const next = playbackSources.find((entry) => !failedSources.has(entry));
             if (next) playSong(state.currentSongId, next, true);
         });
+        elements.playerSeek.addEventListener("input", () => {
+            state.seeking = true;
+            const position = Number(elements.playerSeek.value);
+            elements.playerProgress.style.width = `${state.playbackDuration > 0 ? position / state.playbackDuration * 100 : 0}%`;
+            const label = `${formatDuration(Math.floor(position))} de ${formatDuration(Math.floor(state.playbackDuration))}`;
+            elements.playerSeek.setAttribute("aria-valuetext", label);
+            elements.playerSeek.title = label;
+        });
+        elements.playerSeek.addEventListener("change", () => seekPlayback(elements.playerSeek.value));
+        elements.playerSeek.addEventListener("pointercancel", () => { state.seeking = false; updateProgress(); });
+        for (const event of ["loadedmetadata", "durationchange"]) audio.addEventListener(event, () => {
+            if (activeSource !== "MP3") return;
+            state.playbackDuration = audio.duration;
+            updateProgress();
+        });
         audio.addEventListener("timeupdate", () => {
             if (activeSource !== "MP3") return;
             state.progressSeconds = audio.currentTime;
-            elements.playerProgress.style.width = `${Number.isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration * 100 : 0}%`;
+            state.playbackDuration = audio.duration;
+            updateProgress();
         });
         for (const name of ["play", "pause"]) audio.addEventListener(name, () => {
             if (activeSource !== "MP3") return;
